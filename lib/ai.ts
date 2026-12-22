@@ -144,10 +144,13 @@ export async function pick(profile: Profile): Promise<Pick> {
   const roomy = fits.filter((j) => (daysLeft(j.end) ?? 0) >= 2);
   const short = (roomy.length ? roomy : fits).slice(0, 10);
   if (!short.length) throw new HttpError(404, "지금은 전공에 맞는 공고가 없어요. 공고 목록에서 전공을 넓혀 보세요.");
-  const details = (await Promise.all(short.map((j) => getJob(j.id).catch(() => null)))).map((d, i) => {
+  // 원문을 읽지 못한 공고는 필수 조건을 알 수 없으니, 한 번 더 불러 보고 그래도 안 되면 추천에서 뺀다.
+  const read = (id: string) => getJob(id).catch(() => null).then((d) => d ?? getJob(id).catch(() => null));
+  const details = (await Promise.all(short.map((j) => read(j.id)))).flatMap((d, i) => {
     const j = short[i];
-    return { jobId: j.id, title: j.title, org: j.org, fields: j.fields, regions: j.regions, hireTypes: j.hireTypes, career: j.career, headcount: j.headcount, daysLeft: daysLeft(j.end), qualification: d?.qualification.slice(0, 1200) ?? "", preference: d?.preference.slice(0, 600) ?? "" };
+    return !d ? [] : { jobId: j.id, title: j.title, org: j.org, fields: j.fields, regions: j.regions, hireTypes: j.hireTypes, career: j.career, headcount: j.headcount, daysLeft: daysLeft(j.end), qualification: d.qualification.slice(0, 1200), preference: d.preference.slice(0, 600) };
   });
+  if (!details.length) throw new HttpError(502, "공고 원문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
   const found = await structured(RawPicks, `<job>\n${JSON.stringify(details, null, 1)}\n</job>\n<profile>\n${JSON.stringify(profile, null, 1)}\n</profile>
 
 위 공고를 하나도 빼지 말고 모두 평가해서, 이 학생에게 맞는 순서로 picks에 넣어 주세요. 어느 공고를 보여 줄지는 답을 받은 뒤에 따로 정하니, 맞지 않는 공고도 그대로 사실만 적으세요.
@@ -155,7 +158,7 @@ export async function pick(profile: Profile): Promise<Pick> {
 - 순서는 직무에 쓰이는 자격증과 경험이 있는지를 가장 크게 보고, 그다음 희망 지역, 고용 안정성, 남은 준비 기간을 보세요. 전공이 같다는 것만으로 고르지 마세요.
 - jobId: 위 목록에 있는 값 그대로.
 - related: 실제로 하게 될 일이 학생의 전공과 직접 이어지면 true, 아니면 false.
-- must: 공고의 필수 조건을 학생이 채우는지. 공고가 꼭 요구하는 자격증, 운전면허, 교육 이수가 certificates에 없으면 가지고 있지 않은 것이니 "부족". 병역, 근무 가능일, 신체 조건처럼 프로필에 적는 칸이 없는 필수 조건이 남으면 "확인 필요".
+- must: 공고의 필수 조건을 학생이 채우는지. 공고가 꼭 요구하는 자격증, 운전면허, 교육 이수가 certificates에 없으면 가지고 있지 않은 것이니 "부족". 우대나 가점 조건이 모자란 것은 "부족"이 아닙니다. 병역, 근무 가능일, 신체 조건, 결격사유처럼 프로필에 적는 칸이 없는 필수 조건이 남으면 "확인 필요".
 - certificate: 학생의 certificates 중 이 직무에 직접 쓰이는 것 하나를 적힌 그대로. 없으면 빈 문자열. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 안 됩니다. 다른 분야의 자격증도 넣지 마세요.
 - certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
 - experience: 학생의 experiences 중 이 직무와 직접 이어지는 것 하나의 title을 적힌 그대로. 없으면 빈 문자열.

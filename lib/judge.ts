@@ -47,21 +47,30 @@ export function judge({ relatedCertificates, relatedExperiences, certificateAske
   return { ...a, score, verdict, limits: hit.map(([, , why]) => why) };
 }
 
+// 학생이 정말 못 채울 수 있는 조건. 연령, 병역, 결격사유, 근무 가능일만 적힌 공고에는 하나도 나오지 않는다.
+const HARD = /면허|이수|자격증|필수자격|기능사|기사|기능장|기술사|소지|보유|경력|학위|석사|박사|대졸|졸업|추천|재학|거주|장애인|보훈|토익|TOEIC/i;
+const refused = (gap: string) => /지원이 불가|지원할 수 없/.test(gap) && !/(면|경우|수도|때)[ ,]/.test(gap);
+
 type RawPick = { jobId: string; related: boolean; must: "충족" | "확인 필요" | "부족"; certificate: string; certificateAsked: boolean; experience: string; reason: string; gap: string; check: string };
 // AI의 평가를 받아 추천할 공고를 정한다. 같은 스펙이면 같은 답이 나오도록, 자격증이 맞는지와 보여 주는 순서는 AI에게 맡기지 않는다.
 export function choose(found: RawPick[], jobs: (Post & { jobId: string; hireTypes: string[] })[], profile: Profile): Pick["picks"] {
   const listed = profile.certificates.filter((c) => certificateFields(c));
   return jobs.flatMap((job) => {
     const p = found.find((x) => x.jobId === job.jobId);
-    if (!p || !p.related || p.must === "부족") return [];
+    if (!p) return [];
+    // AI가 한 번 박하게 매겼다고 맞는 공고가 사라지지 않게, 공고 원문과 스펙으로 확인되는 것은 여기서 바로잡는다.
+    const mine = held([...listed, p.certificate], profile, job.fields), cert = mine.length > 0, open = !!job.qualification.trim() && !HARD.test(job.qualification);
+    // 자격증 분야가 그 공고의 주된 분야이면(분야가 두 개 이하) 이어지는 일로 본다.
+    if (!p.related && !(cert && job.fields.length <= 2)) return [];
+    if (p.must === "부족" && !open) return [];
     // AI가 지원할 수 없다고 잘라 말해 놓고 필수 조건은 괜찮다고 하는, 앞뒤가 안 맞는 답도 뺀다. "~면 지원할 수 없어요"처럼 조건이 붙은 말은 그대로 둔다.
-    if (/지원이 불가|지원할 수 없/.test(p.gap) && !/(면|경우|수도|때)[ ,]/.test(p.gap)) return [];
-    const cert = held([...listed, p.certificate], profile, job.fields).length > 0, regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
+    if (refused(p.gap) && !open) return [];
+    const regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
     // 분야에 맞는 자격증이 없으면, 자격증을 보지 않는 인턴·계약직이고 이어지는 경험이 있을 때만 남긴다.
     if (!cert && (regular || asks(p.certificateAsked, job) || !experienced([p.experience], profile))) return [];
     // 병역은 스펙에 적는 칸이 없으니, 공고에 병역 조건이 있으면 반드시 확인하라고 말한다.
     const army = /병역|군필/.test(job.qualification), known = p.must === "충족" && !army;
     const check = army && !/병역|군필/.test(p.check) ? `병역을 마쳤거나 면제인 사람만 지원할 수 있는지 먼저 확인하세요. ${p.check}` : p.check;
-    return [{ jobId: p.jobId, reason: p.reason, gap: p.gap, check, fit: known && cert ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];
+    return [{ jobId: p.jobId, reason: p.related ? p.reason : `${mine[0]} 자격증이 이 공고의 모집 분야와 맞아요.`, gap: open && (p.must === "부족" || refused(p.gap)) ? "공고 원문의 지원 자격을 하나씩 직접 확인해야 해요." : p.gap, check, fit: known && cert && p.related ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];
   }).sort((a, b) => Number(b.fit === "잘 맞아요") - Number(a.fit === "잘 맞아요")).slice(0, 4);
 }
