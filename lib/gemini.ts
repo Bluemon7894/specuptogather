@@ -1,39 +1,49 @@
 import "server-only";
 import { HttpError } from "./server-auth";
 
-/* 구글 제미나이 Interactions API. 무료 등급의 Flash 모델만 쓰고, 붐비거나 막히면 이전 Flash로 한 번 더 시도한다.
+/* 구글 제미나이 Interactions API. 무료 등급의 Flash 모델만 쓰고, 붐비거나 막히면 다음 모델로 넘어간다. 모두 붐비면 잠깐 쉬었다가 처음부터 다시 시도한다.
    store: false 로 요청 내용이 구글 서버에 대화 기록으로 남지 않게 한다. */
 const URL_ = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
+const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const WAITS = [0, 2000, 5000];
 
 type Ask = { system: string; input: string; schema?: unknown; signal?: AbortSignal };
 type Event = { event_type?: string; delta?: { type?: string; text?: string }; interaction?: { status?: string }; error?: { message?: string } };
 
 async function open({ system, input, schema, signal }: Ask, stream: boolean) {
   let status = 0, reason = "";
-  for (const model of MODELS) {
-    const res = await fetch(stream ? `${URL_}?alt=sse` : URL_, {
-      method: "POST",
-      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!.trim(), "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
-      body: JSON.stringify({
-        model, system_instruction: system, input, store: false, stream,
-        generation_config: { thinking_level: "low", max_output_tokens: 12000 },
-        ...(schema ? { response_format: { type: "text", mime_type: "application/json", schema } } : {}),
-      }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
-      cache: "no-store",
-    });
-    if (res.ok) return res;
-    status = res.status; reason = (await res.text()).slice(0, 600);
-    console.error("gemini", model, status, reason.replace(/\s+/g, " ").slice(0, 300));
-    if (/API_KEY_INVALID|API key/i.test(reason) || status === 401 || status === 403) throw new HttpError(503, "제미나이 키가 올바르지 않아요. GEMINI_API_KEY를 확인해 주세요.");
-    if (status !== 404 && status !== 429 && status < 500) break;
+  const tried: string[] = [], dead = new Set<string>();
+  search: for (const wait of WAITS) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    signal?.throwIfAborted();
+    for (const model of MODELS) {
+      if (dead.has(model)) continue;
+      const res = await fetch(stream ? `${URL_}?alt=sse` : URL_, {
+        method: "POST",
+        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!.trim(), "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
+        body: JSON.stringify({
+          model, system_instruction: system, input, store: false, stream,
+          generation_config: { thinking_level: "low", max_output_tokens: 12000 },
+          ...(schema ? { response_format: { type: "text", mime_type: "application/json", schema } } : {}),
+        }),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
+        cache: "no-store",
+      });
+      if (res.ok) return res;
+      status = res.status; reason = (await res.text()).slice(0, 600);
+      console.error("gemini", model, status, reason.replace(/\s+/g, " ").slice(0, 300));
+      if (/API_KEY_INVALID|API key/i.test(reason) || status === 401 || status === 403) throw new HttpError(503, "제미나이 키가 올바르지 않아요. GEMINI_API_KEY를 확인해 주세요.");
+      tried.push(`${model} ${status}`);
+      // 없는 모델이거나 무료 사용량이 끝난 모델은 이번 요청에서 다시 부르지 않는다. 요청이 잘못된 것이면 바로 멈춘다.
+      if (status === 404 || status === 429) dead.add(model);
+      else if (status < 500) break search;
+    }
   }
   // 화면에는 보이지 않고 응답에만 담는 원인. 키처럼 보이는 글자는 지운다.
-  const detail = `${status} ${(reason.match(/"message"\s*:\s*"([^"]{0,300})/)?.[1] ?? "").replace(/[\w.-]{24,}/g, "***")}`;
-  throw status === 429
+  const detail = `${tried.join(", ")} | ${(reason.match(/"message"\s*:\s*"([^"]{0,300})/)?.[1] ?? "").replace(/[\w.-]{24,}/g, "***")}`;
+  throw tried.length > 0 && tried.every((t) => t.endsWith(" 429"))
     ? new HttpError(429, "지금 AI 무료 사용량이 가득 찼어요. 1분쯤 뒤에 다시 시도해 주세요.", detail)
-    : new HttpError(502, "AI 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.", detail);
+    : new HttpError(502, status >= 500 ? "지금 구글 AI를 쓰는 사람이 몰렸어요. 1분쯤 뒤에 다시 눌러 주세요." : "AI 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.", detail);
 }
 
 export async function askGemini(ask: Ask): Promise<string> {
