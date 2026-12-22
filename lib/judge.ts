@@ -52,9 +52,10 @@ type RawPick = { jobId: string; must: "충족" | "확인 필요" | "부족"; cer
 export function choose(found: RawPick[], jobs: (Post & { jobId: string; hireTypes: string[] })[], profile: Profile): Pick["picks"] {
   return found.filter((p, i, all) => all.findIndex((x) => x.jobId === p.jobId) === i).flatMap(({ must, certificate, certificateAsked, experience, ...p }) => {
     const job = jobs.find((j) => j.jobId === p.jobId);
-    if (!job || must === "부족") return [];
+    // AI가 지원할 수 없다고 적어 놓고 추천하는 앞뒤가 안 맞는 답도 뺀다.
+    if (!job || must === "부족" || /지원이 불가|지원할 수 없|지원 자격이 (안|없)/.test(p.gap)) return [];
     const cert = held([certificate], profile, job.fields).length > 0, regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
     if (!cert && (regular || asks(certificateAsked, job) || !experienced([experience], profile))) return [];
     return [{ ...p, fit: must === "충족" && cert ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];
-  }).slice(0, 4);
+  }).sort((a, b) => Number(b.fit === "잘 맞아요") - Number(a.fit === "잘 맞아요")).slice(0, 4);
 }
