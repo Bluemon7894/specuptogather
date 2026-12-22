@@ -32,7 +32,7 @@ async function enter(req: Request) {
     throw new HttpError(503, "AI 키가 아직 설정되지 않았어요. GEMINI_API_KEY를 등록해 주세요.");
   }
   // 시연 계정을 적어 두면 그 계정만 AI를 쓸 수 있다.
-  const demo = (process.env.AI_DEMO_EMAILS ?? "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  const demo = (process.env.AI_DEMO_EMAILS ?? "").toLowerCase().split(/[\s,;"']+/).filter(Boolean);
   if (demo.length && !demo.includes(user.email.toLowerCase())) throw new HttpError(403, "지금은 시연용 계정만 AI를 쓸 수 있어요.");
   return user;
 }
@@ -117,7 +117,9 @@ export async function pick(profile: Profile): Promise<Pick> {
   const { jobs } = await getJobs();
   const near = (j: { regions: string[] }) => !profile.regions.length || j.regions.some((r) => r === "전국" || profile.regions.some((p) => r.includes(p)));
   const score = (j: (typeof jobs)[number]) => (matchesMajor(j.fields, profile.major) ? 6 - Math.min(j.fields.length, 4) * 0.5 : 0) + (near(j) ? 3 : 0) + (j.hireTypes.some((h) => /정규|무기|인턴/.test(h)) ? 1.5 : 0) + (j.career === "신입" ? 1 : 0) + ((daysLeft(j.end) ?? 0) >= 2 ? 1 : -1);
-  const short = jobs.filter((j) => (daysLeft(j.end) ?? 0) >= 0 && matchesMajor(j.fields, profile.major)).sort((a, b) => score(b) - score(a)).slice(0, 10);
+  // 제목에 제한채용이라고 적힌 공고는 대상이 아닌 학생이 지원할 수 없어 처음부터 뺀다.
+  const limited = (title: string) => /장애인|보훈|경력직/.test(title);
+  const short = jobs.filter((j) => (daysLeft(j.end) ?? 0) >= 0 && !limited(j.title) && matchesMajor(j.fields, profile.major)).sort((a, b) => score(b) - score(a)).slice(0, 10);
   if (!short.length) throw new HttpError(404, "지금은 전공에 맞는 공고가 없어요. 공고 목록에서 전공을 넓혀 보세요.");
   const details = (await Promise.all(short.map((j) => getJob(j.id).catch(() => null)))).map((d, i) => {
     const j = short[i];
