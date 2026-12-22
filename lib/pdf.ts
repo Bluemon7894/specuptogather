@@ -40,7 +40,8 @@ export async function pdfPhotos(doc: Doc, tick: (page: number) => void): Promise
     for (const [width, quality] of [[1600, 0.7], [1400, 0.55], [1200, 0.45], [1000, 0.4], [800, 0.3]]) {
       const viewport = page.getViewport({ scale: width / wide });
       canvas.width = viewport.width; canvas.height = viewport.height;
-      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      // 화면용으로 그리면 다른 탭을 보는 동안 멈춘다. 인쇄용으로 그리면 뒤에서도 계속된다.
+      await page.render({ canvas, canvasContext: ctx, viewport, intent: "print" }).promise;
       const px = ctx.getImageData(0, 0, canvas.width, canvas.height), d = px.data;
       for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
       ctx.putImageData(px, 0, 0);
