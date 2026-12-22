@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { choose, jobCertificates, judge } from "./judge";
+import { choose, jobCertificates, judge, fitting } from "./judge";
 import { AnalysisSchema, AssistSchema, HelpSchema, InterviewSchema, ProfileSchema, type Help, type Pick, type Analysis, type JobDetail, type Profile } from "./types";
 import { askGemini, streamGemini } from "./gemini";
 import { daysLeft, matchesMajor } from "./catalog";
@@ -72,7 +72,7 @@ const analysisPrompt = (job: JobDetail, profile: Profile) => `${context(job, pro
   60~79: 필수 조건을 채우고 직무 자격증과 경험이 있지만 우대 조건이 모자람
   40~59: 자격증이나 경험 중 하나가 약함
   39 이하: 필수 조건을 못 채우거나 직무 자격증이 없음
-- relatedCertificates: <profile>의 certificates 중 이 직무에 직접 쓰이는 것만 적힌 그대로. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 넣지 말고, 다른 분야의 자격증(전기 공고에 제빵기능사 등)도 넣지 마세요. 없으면 빈 배열.
+${fitting(profile, job.fields).length ? `- 이 공고의 모집 분야에 쓰이는 것으로 이미 확인된 자격증: ${fitting(profile, job.fields).join(", ")}. 관련 자격증이 없다고 말하지 마세요. 공고가 이름을 정해 요구하거나 우대하는 다른 자격증이 없는 것은 그대로 말하세요.\n` : ""}- relatedCertificates: <profile>의 certificates 중 이 직무에 직접 쓰이는 것만 적힌 그대로. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 넣지 말고, 다른 분야의 자격증(전기 공고에 제빵기능사 등)도 넣지 마세요. 없으면 빈 배열.
 - relatedExperiences: <profile>의 experiences와 awards 중 이 직무와 직접 이어지는 것의 title을 적힌 그대로. 개근상, 모범상, 봉사상처럼 직무와 상관없는 상은 넣지 마세요. 없으면 빈 배열.
 - recordQuote: <profile>의 record(생기부)에서 이 직무와 가장 직접 이어지는 부분을 한 군데만, 고치지 말고 적힌 그대로 15~80자. 성실하다, 책임감 있다 같은 태도 칭찬은 안 됩니다. 없으면 빈 문자열.
 - certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.

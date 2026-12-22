@@ -20,6 +20,9 @@ export const held = (names: string[], profile: Profile, fields: string[]) => {
   });
 };
 export const jobCertificates = (profile: Profile) => held(profile.certificates, profile, MAJORS[profile.major] ?? []);
+// 모집 분야가 뚜렷한 공고(두 개 이하)에서 분야가 맞는 자격증. AI에게 묻지 않고 정해서, 추천과 비교가 서로 다른 말을 하지 않게 한다.
+const listed = (profile: Profile) => profile.certificates.filter((c) => certificateFields(c));
+export const fitting = (profile: Profile, fields: string[]) => fields.length <= 2 ? held(listed(profile), profile, fields).filter((c) => !GENERAL.test(c)) : [];
 // 상장도 직무와 이어지면 경험으로 친다. 다만 개근상이나 모범상은 일을 할 줄 안다는 증거가 아니다.
 const MANNERS = /개근|정근|모범|선행|효행|봉사|출석/;
 const experienced = (names: string[], profile: Profile) => [...profile.experiences, ...profile.awards.filter((a) => !MANNERS.test(a.title))].some((x) => x.title && names.some((n) => same(n, x.title)));
@@ -43,7 +46,7 @@ type Raw = Omit<Analysis, "verdict" | "limits"> & { relatedCertificates: string[
 export function judge({ relatedCertificates, relatedExperiences, recordQuote, certificateAsked, ...a }: Raw, profile: Profile, post: Post): Analysis {
   const requirements = a.requirements.map((r) => r.kind === "필수" && !demanded(r.name, post) ? { ...r, kind: "우대" as const } : r);
   const must = requirements.filter((r) => r.kind === "필수"), count = (s: string) => must.filter((r) => r.status === s).length;
-  const certs = held(relatedCertificates, profile, post.fields).length, worked = experienced(relatedExperiences, profile), asked = asks(certificateAsked, post), noted = quoted(recordQuote, profile);
+  const certs = held([...relatedCertificates, ...fitting(profile, post.fields)], profile, post.fields).length, worked = experienced(relatedExperiences, profile), asked = asks(certificateAsked, post), noted = quoted(recordQuote, profile);
   const caps: [boolean, number, string][] = [
     [count("부족") >= 2, 20, `필수 조건 ${count("부족")}개를 채우지 못했어요.`],
     [count("부족") === 1, 35, "필수 조건 하나를 채우지 못했어요. 이대로면 서류에서 떨어질 수 있어요."],
@@ -70,12 +73,11 @@ const refused = (gap: string) => /지원이 불가|지원할 수 없/.test(gap) 
 type RawPick = { jobId: string; related: boolean; must: "충족" | "확인 필요" | "부족"; certificate: string; certificateAsked: boolean; experience: string; reason: string; gap: string; check: string };
 // AI의 평가를 받아 추천할 공고를 정한다. 같은 스펙이면 같은 답이 나오도록, 자격증이 맞는지와 보여 주는 순서는 AI에게 맡기지 않는다.
 export function choose(found: RawPick[], jobs: (Post & { jobId: string; hireTypes: string[] })[], profile: Profile): Pick["picks"] {
-  const listed = profile.certificates.filter((c) => certificateFields(c));
   return jobs.flatMap((job) => {
     const p = found.find((x) => x.jobId === job.jobId);
     if (!p) return [];
     // AI가 한 번 박하게 매겼다고 맞는 공고가 사라지지 않게, 공고 원문과 스펙으로 확인되는 것은 여기서 바로잡는다.
-    const mine = held([...listed, p.certificate], profile, job.fields), cert = mine.length > 0, open = !!job.qualification.trim() && !HARD.test(job.qualification);
+    const mine = held([...listed(profile), p.certificate], profile, job.fields), cert = mine.length > 0, open = !!job.qualification.trim() && !HARD.test(job.qualification);
     // 자격증 분야가 그 공고의 주된 분야이면(분야가 두 개 이하) 이어지는 일로 본다.
     if (!p.related && !(cert && job.fields.length <= 2)) return [];
     if (p.must === "부족" && !open) return [];

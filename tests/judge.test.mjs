@@ -122,3 +122,10 @@ test("우대 자격증을 AI가 필수라고 해도 점수를 깎지 않는다",
   assert.equal(run("관련 분야 기능사 이상 소지자", "").score, 35, "이름 없이 요구해도 그대로 깎는다");
   assert.equal(run("", "").score, 35, "원문이 없으면 AI의 판단을 바꾸지 않는다");
 });
+
+test("추천과 비교가 같은 자격증을 인정한다", () => {
+  const cad = { certificates: ["전자캐드기능사"], experiences: practice };
+  assert.equal(score({ relatedCertificates: [], score: 72 }, cad), 72, "AI가 이번에 빠뜨려도 분야가 맞으면 인정한다");
+  assert.equal(score({ relatedCertificates: [], score: 72 }, { ...cad, certificates: ["제빵기능사"] }), 40, "분야가 다르면 그대로 인정하지 않는다");
+  assert.equal(score({ relatedCertificates: [], score: 72 }, cad, post({ fields: ["전기.전자", "건설", "기계"] })), 40, "여러 분야를 한꺼번에 뽑는 공고는 AI가 관련 있다고 한 것만 본다");
+});
