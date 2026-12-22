@@ -49,7 +49,7 @@ export function Hero() {
           <p className="mt-5 hidden items-center gap-3 text-[17px] [@media(hover:hover)_and_(min-width:64rem)]:flex"><kbd className="latin rounded-md border-[1.5px] border-current px-3 pb-[7px] pt-2 text-[12px] !leading-none">SPACE</kbd>를 누르면 하나씩 설명해 드려요</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href="/profile" transitionTypes={slide("/", "/profile")} className={`btn ${turn % 3 ? "" : "btn-white"}`}>시작하기</Link>
+          <Link href="/profile" transitionTypes={slide("/", "/profile")} className={`btn ${["btn-white", "", "btn-ink"][turn % 3]}`}>시작하기</Link>
           <Link href="/jobs" transitionTypes={slide("/", "/jobs")} className="btn btn-clear">채용 공고 보기</Link>
           {!on && <button className="btn btn-clear" onClick={enableMotion}>움직임 켜기</button>}
         </div>
