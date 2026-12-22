@@ -24,7 +24,7 @@ export async function requireUser(req: Request) {
       algorithms: ["RS256"],
     });
     if (!payload.sub) throw new Error("no sub");
-    return { uid: payload.sub, token };
+    return { uid: payload.sub, email: typeof payload.email === "string" ? payload.email : "", token };
   } catch {
     throw new HttpError(401, "로그인이 만료됐어요. 다시 로그인해 주세요.");
   }

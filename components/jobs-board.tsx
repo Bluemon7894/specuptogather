@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { ViewTransition, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
-import { tilting } from "./tilt";
+import { dueText } from "@/lib/due";
+import { PageHead } from "./type";
 import { MAJOR_NAMES, REGIONS, daysLeft, label, matchesMajor } from "@/lib/catalog";
 import type { Job, JobsResponse } from "@/lib/types";
 
@@ -27,30 +28,25 @@ function useJobs() {
 }
 const byDeadline = (a: Job, b: Job) => (a.end || "9").localeCompare(b.end || "9");
 
-export function Deadline({ end }: { end: string }) {
-  const d = daysLeft(end);
-  if (d === null) return <span className="text-sm text-soft">마감일 확인</span>;
-  return <span className={`shrink-0 font-bold ${d <= 3 ? "text-lack" : "text-ink"}`}>{d < 0 ? "마감" : d === 0 ? "오늘 마감" : `D-${d}`}</span>;
-}
-
-function JobCard({ job, match, order = 0 }: { job: Job; match?: boolean; order?: number }) {
+function JobRows({ jobs, major }: { jobs: Job[]; major?: string }) {
   return (
-    <div className="rise h-full" style={{ "--i": Math.min(order, 11) } as React.CSSProperties}>
-    <ViewTransition name={`job-${job.id}`} share="sheet" default="none">
-    <Link href={`/jobs/${job.id}`} {...tilting} className="card tilt flex h-full min-h-56 flex-col p-6 text-ink">
-      <span className="flex justify-between gap-3"><span className="font-semibold text-soft">{job.org}</span><Deadline end={job.end} /></span>
-      <span className="mt-3 line-clamp-3 text-xl font-bold leading-snug">{job.title}</span>
-      <span className="mt-4 flex flex-wrap gap-1.5">
-        {match && <span className="tag !bg-cobalt !text-white">내 전공</span>}
-        {job.fields.slice(0, 2).map((f) => <span key={f} className="tag">{label(f)}</span>)}
-        {job.fields.length > 2 && <span className="tag">외 {job.fields.length - 2}개</span>}
-      </span>
-      <span className="mt-auto pt-4 text-sm text-soft">
-        {job.regions.slice(0, 3).join(", ")}{job.regions.length > 3 && ` 외 ${job.regions.length - 3}곳`} · {job.hireTypes.join(", ")}{job.headcount ? ` · ${job.headcount}명` : ""}
-      </span>
-    </Link>
-    </ViewTransition>
-    </div>
+    <ul className="rows mt-10">
+      {jobs.map((j, i) => (
+        <li key={j.id} className="rise" style={{ "--i": Math.min(i % 24, 9) + 3 } as React.CSSProperties}>
+          <Link href={`/jobs/${j.id}`} className="row grid gap-x-10 gap-y-2 py-6 lg:grid-cols-[12rem_1fr_17rem] lg:items-center lg:py-7">
+            <span className="day whitespace-nowrap font-letter text-[3.2rem] leading-none tracking-[-0.06em] lg:text-[4.8rem]">{[...dueText(j.end)].map((c, n) => <span key={n} style={{ "--n": n } as React.CSSProperties}>{c}</span>)}</span>
+            <span className="min-w-0">
+              <ViewTransition name={`job-${j.id}`} share="title" default="none"><span className="serif line-clamp-3 text-[1.55rem] leading-snug lg:text-[2.3rem] lg:leading-[1.22]">{j.title}</span></ViewTransition>
+              <span className="mt-1.5 block text-soft">{j.org}{major && matchesMajor(j.fields, major) && <span className="font-semibold text-lamp"> · 내 전공</span>}</span>
+            </span>
+            <span className="text-[15px] text-soft lg:text-right">
+              {j.regions.slice(0, 3).join(", ")}{j.regions.length > 3 && ` 외 ${j.regions.length - 3}곳`} · {j.hireTypes.join(", ")}{j.headcount ? ` · ${j.headcount}명` : ""}
+              <span className="hidden lg:block">{j.fields.slice(0, 2).map(label).join(", ")}{j.fields.length > 2 && ` 외 ${j.fields.length - 2}개`}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -58,11 +54,11 @@ export function LiveJobs() {
   const { data, failed } = useJobs();
   if (failed) return <p className="mt-8">공고를 불러오지 못했어요.</p>;
   if (!data) return <p className="mt-8" role="status">공고를 불러오는 중이에요…</p>;
-  const jobs = data.jobs.filter((j) => (daysLeft(j.end) ?? -1) >= 0).sort(byDeadline).slice(0, 3);
+  const jobs = data.jobs.filter((j) => (daysLeft(j.end) ?? -1) >= 0).sort(byDeadline).slice(0, 5);
   return (
     <>
       {data.notice && <p className="mt-5 text-soft">{data.notice}</p>}
-      <div className="mt-8 grid gap-4 md:grid-cols-3">{jobs.map((j, i) => <JobCard key={j.id} job={j} order={i} />)}</div>
+      <JobRows jobs={jobs} />
     </>
   );
 }
@@ -92,27 +88,23 @@ export function JobsBoard() {
   }, [data, query, major, region, type]);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-24 pt-14 lg:px-6 lg:pt-20">
-      <h1 className="rise display text-balance text-[clamp(2.2rem,5.2vw,4.2rem)]">고졸로 지원할 수 있는 공공기관 공고</h1>
-      <div className="card rise mt-8 grid grid-cols-3 gap-3 p-4 sm:p-5 lg:grid-cols-[2fr_1fr_1fr_1fr]" style={{ "--i": 2 } as React.CSSProperties}>
-        <label className="col-span-3 lg:col-span-1"><span className="mb-1 block text-sm font-semibold">검색</span><input className="field" type="search" placeholder="기관명이나 공고 제목" value={query} onChange={(e) => { setQuery(e.target.value); setShown(24); }} /></label>
+    <div className="wrap clip relative z-0 pb-36 pt-24 lg:pt-32">
+      <PageHead word="JOBS" title="고졸로 지원하는 공공기관 공고" />
+      <div className="rise mt-12 grid grid-cols-3 gap-x-6 gap-y-6 lg:mt-20 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-x-12" style={{ "--i": 6 } as React.CSSProperties}>
+        <label className="col-span-3 lg:col-span-1"><span className="label">검색</span><input className="field" type="search" placeholder="기관명이나 공고 제목" value={query} onChange={(e) => { setQuery(e.target.value); setShown(24); }} /></label>
         <Select name="전공" value={major} onChange={(v) => { setPicked(v); setShown(24); }} options={MAJOR_NAMES} />
         <Select name="지역" value={region} onChange={(v) => { setRegion(v); setShown(24); }} options={REGIONS} />
         <Select name="고용 형태" value={type} onChange={(v) => { setType(v); setShown(24); }} options={["정규직", "무기계약직", "비정규직", "인턴"]} />
       </div>
-      {data?.notice && <p className="mt-5 rounded-lg bg-[#fff1d6] px-4 py-3 text-part">{data.notice}</p>}
       {failed ? (
-        <div className="card mt-6 p-10 text-center"><p>공고를 불러오지 못했어요.</p><button className="btn btn-sm mt-4" onClick={retry}>다시 불러오기</button></div>
+        <div className="mt-20"><p className="text-xl">공고를 불러오지 못했어요.</p><button className="btn btn-sm mt-5" onClick={retry}>다시 불러오기</button></div>
       ) : !data ? (
-        <p className="py-20 text-center text-soft" role="status">공고를 불러오는 중이에요…</p>
+        <p className="mt-20 text-soft" role="status">공고를 불러오는 중이에요…</p>
       ) : (
         <>
-          <p className="mt-6 text-soft" aria-live="polite">{jobs.length.toLocaleString()}건, 마감이 가까운 순</p>
-          {jobs.length === 0 && <div className="card mt-4 p-10 text-center">조건에 맞는 공고가 없어요. 지역이나 고용 형태를 ‘전체’로 바꿔 보세요.</div>}
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {jobs.slice(0, shown).map((j, i) => <JobCard key={j.id} job={j} order={i % 24} match={!!profile && matchesMajor(j.fields, profile.major)} />)}
-          </div>
-          {jobs.length > shown && <div className="mt-8 text-center"><button className="btn btn-line" onClick={() => setShown(shown + 24)}>공고 더 보기</button></div>}
+          <p className="rise mt-14 text-soft" style={{ "--i": 8 } as React.CSSProperties}><span aria-live="polite">{jobs.length.toLocaleString()}건, 마감이 가까운 순</span>{data.notice && <span className="text-part"> · {data.notice}</span>}</p>
+          {jobs.length === 0 ? <p className="mt-10 text-xl">조건에 맞는 공고가 없어요. 지역이나 고용 형태를 ‘전체’로 바꿔 보세요.</p> : <JobRows jobs={jobs.slice(0, shown)} major={profile?.major} />}
+          {jobs.length > shown && <button className="btn btn-line mt-12" onClick={() => setShown(shown + 24)}>공고 더 보기</button>}
         </>
       )}
     </div>
@@ -120,7 +112,7 @@ export function JobsBoard() {
 }
 function Select({ name, value, onChange, options }: { name: string; value: string; onChange: (v: string) => void; options: string[] }) {
   return (
-    <label><span className="mb-1 block text-sm font-semibold">{name}</span>
+    <label className="min-w-0"><span className="label">{name}</span>
       <select className="field" value={value} onChange={(e) => onChange(e.target.value)}><option value="">전체</option>{options.map((o) => <option key={o}>{o}</option>)}</select>
     </label>
   );

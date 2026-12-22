@@ -7,9 +7,9 @@ import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
 import { AnalysisSchema, isProfileReady, type Analysis } from "@/lib/types";
 import { LoginLink, useAuth } from "./auth";
-import { Reading } from "./tilt";
+import { Reading } from "./reading";
 
-const COLOR = { "충족": "text-met", "일부 충족": "text-part", "확인 필요": "text-part", "부족": "text-lack" } as const;
+const COLOR = { "충족": "text-lamp", "일부 충족": "text-part", "확인 필요": "text-part", "부족": "text-lack" } as const;
 
 export function AnalysisPanel({ job }: { job: { id: string; title: string; org: string } }) {
   const { user, profile, loading } = useAuth();
@@ -42,16 +42,16 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
   }
 
   return (
-    <div className="card p-6">
-      <h2 className="text-xl font-bold">내 스펙과 비교</h2>
+    <div>
+      <h2 className="display text-3xl lg:text-4xl">내 스펙과 비교</h2>
       {loading ? <p className="mt-3 text-soft">불러오는 중이에요…</p>
         : !user ? <><p className="mt-2 text-soft">로그인하고 스펙을 등록하면 이 공고에 무엇이 부족한지 알려드려요.</p><LoginLink className="btn mt-5 w-full">로그인하거나 가입하기</LoginLink></>
         : !isProfileReady(profile) ? <><p className="mt-2 text-soft">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적어 주세요.</p><Link className="btn mt-5 w-full" href="/profile">내 스펙 등록하기</Link></>
         : <>
           {!analysis && !busy && <p className="mt-2 text-soft">공고 조건과 저장된 스펙을 하나씩 비교해요.</p>}
           {analysis && !busy && <Result key={JSON.stringify(analysis).length} a={analysis} />}
-          {busy && <div className="mt-2"><Reading>조건을 하나씩 비교하고 있어요. 30초 정도 걸릴 수 있어요.</Reading></div>}
-          {analysis && !busy && <button className="btn mt-6 w-full" onClick={() => router.push(`/documents/${job.id}`)}>자소서 만들기</button>}
+          {busy && <div className="mt-5"><Reading>조건을 하나씩 비교하고 있어요. 30초 정도 걸릴 수 있어요.</Reading></div>}
+          {analysis && !busy && <button className="btn mt-8 w-full" onClick={() => router.push(`/documents/${job.id}`)}>자소서 만들기</button>}
           <button className={`btn mt-3 w-full ${analysis ? "btn-line" : ""}`} onClick={run} disabled={busy}>{busy ? "비교하는 중" : analysis ? "다시 비교하기" : "AI로 비교하기"}</button>
         </>}
       {error && <p className="mt-4 text-sm text-lack" role="alert">{error}</p>}
@@ -77,21 +77,21 @@ function CountUp({ to }: { to: number }) {
 function Result({ a }: { a: Analysis }) {
   return (
     <div className="mt-4">
-      <p><span className="display text-7xl"><CountUp to={a.score} /></span><span className="text-soft"> / 100 조건 일치도</span></p>
-      <p className="mt-1 text-sm text-soft">합격 확률이 아니라 AI가 본 참고 점수예요.</p>
-      <p className="mt-4">{a.summary}</p>
-      <ul className="mt-4">
+      <div className="flex items-end gap-5"><span className="turn display text-[11rem] !leading-none text-lamp"><CountUp to={a.score} /></span><p className="pb-5 text-lg font-semibold">100점 만점<br />조건 일치도</p></div>
+      <p className="mt-4 text-sm text-soft">합격 확률이 아니라 AI가 본 참고 점수예요.</p>
+      <p className="mt-5 text-lg">{a.summary}</p>
+      <ul className="mt-8">
         {a.requirements.map((r, i) => (
-          <li key={i} className="rise border-t border-line py-3" style={{ "--i": i + 3 } as React.CSSProperties}>
+          <li key={i} className="rise border-t border-line py-4" style={{ "--i": i + 3 } as React.CSSProperties}>
             <p className="flex justify-between gap-3"><span className="font-semibold">{r.name} <span className="text-sm font-normal text-soft">{r.kind}</span></span><b className={`shrink-0 ${COLOR[r.status]}`}>{r.status}</b></p>
             <p className="mt-0.5 text-sm text-soft">{r.reason}</p>
           </li>
         ))}
       </ul>
-      <h3 className="mt-3 font-bold">강조할 점</h3>
+      <h3 className="mt-8 text-xl font-semibold">강조할 점</h3>
       <ul className="mt-1 list-disc pl-5">{a.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul>
-      <h3 className="mt-5 font-bold">지금부터 할 일</h3>
-      <ul className="mt-2 space-y-3">{a.actions.map((x, i) => <li key={i}><p className="font-semibold">{x.title} <span className="tag ml-1">{x.when}</span></p><p className="text-sm text-soft">{x.detail}</p></li>)}</ul>
+      <h3 className="mt-8 text-xl font-semibold">지금부터 할 일</h3>
+      <ul className="mt-2 space-y-3">{a.actions.map((x, i) => <li key={i}><p className="font-semibold">{x.title} <span className="ml-1 font-normal text-lamp">{x.when}</span></p><p className="text-sm text-soft">{x.detail}</p></li>)}</ul>
     </div>
   );
 }

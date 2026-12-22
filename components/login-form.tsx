@@ -5,6 +5,7 @@ import { FirebaseError } from "firebase/app";
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "./auth";
+import { PageHead } from "./type";
 
 const ERRORS: Record<string, string> = {
   "auth/email-already-in-use": "이미 가입한 이메일이에요. 로그인으로 바꿔서 시도해 주세요.",
@@ -63,19 +64,21 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="card rise mx-auto max-w-md p-7 sm:p-9">
-      <h1 className="display text-4xl">{signup ? "회원가입" : "로그인"}</h1>
-      <label className="mt-6 block"><span className="mb-1 block text-sm font-semibold">이메일</span>
+    <form onSubmit={submit} className="grid w-full items-end gap-x-20 gap-y-10 lg:grid-cols-[1fr_24rem]">
+      <PageHead key={mode} size="lg:text-[10vw]" word={signup ? "SIGN UP" : "LOG IN"} title={signup ? "회원가입" : "로그인"} />
+      <div className="rise">
+      <label className="mt-7 block"><span className="label">이메일</span>
         <input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className="mt-4 block"><span className="mb-1 block text-sm font-semibold">비밀번호</span>
+      <label className="mt-4 block"><span className="label">비밀번호</span>
         <input className="field" type="password" name="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={signup ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       {signup && <p className="mt-1 text-sm text-soft">8자 이상, 다른 사이트에서 쓰지 않는 비밀번호로 만들어 주세요.</p>}
       {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
       {notice && <p className="mt-4 text-met" role="status">{notice}</p>}
       <button className="btn mt-6 w-full" disabled={busy}>{busy ? "확인하는 중" : signup ? "가입하기" : "로그인"}</button>
-      <div className="mt-3 flex flex-wrap justify-between text-soft">
-        <button type="button" className="min-h-11 hover:text-ink" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); setNotice(""); }}>{signup ? "이미 계정이 있어요" : "처음이라면 회원가입"}</button>
-        {!signup && <button type="button" className="min-h-11 hover:text-ink" onClick={reset}>비밀번호를 잊었어요</button>}
+      <div className="mt-3 flex flex-wrap justify-between text-[15px] text-soft">
+        <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); setNotice(""); }}>{signup ? "이미 계정이 있어요" : "처음이라면 회원가입"}</button>
+        {!signup && <button type="button" className="link" onClick={reset}>비밀번호를 잊었어요</button>}
+      </div>
       </div>
     </form>
   );

@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { ViewTransition } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getJob } from "@/lib/jobs";
-import { label, prettyDate } from "@/lib/catalog";
-import { Deadline } from "@/components/jobs-board";
+import { prettyDate } from "@/lib/catalog";
+import { dueText } from "@/lib/due";
+import { Type } from "@/components/type";
 import { AnalysisPanel } from "@/components/analysis-panel";
 
 export const metadata = { title: "공고 상세" };
@@ -18,24 +19,29 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     ["채용 인원", job.headcount ? `${job.headcount}명` : ""],
   ].filter(([, v]) => v);
   const sections = [["지원 자격", job.qualification], ["우대 사항", job.preference], ["전형 절차", job.process]].filter(([, v]) => v);
+  const due = dueText(job.end);
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-24 pt-8 lg:px-6">
-      <Link href="/jobs" className="inline-flex min-h-11 items-center text-soft hover:text-ink">공고 목록으로</Link>
-      <div className="mt-2 grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
-        <ViewTransition name={`job-${job.id}`} share="sheet" default="none">
-        <article className="card p-6 lg:p-10">
-          <div className="flex justify-between gap-4"><p className="font-semibold text-soft">{job.org}</p><Deadline end={job.end} /></div>
-          <h1 className="mt-2 display mt-3 text-3xl lg:text-[2.7rem]">{job.title}</h1>
-          <p className="mt-4 flex flex-wrap gap-1.5">{job.fields.map((f) => <span key={f} className="tag">{label(f)}</span>)}</p>
-          <dl className="mt-6 grid gap-x-8 gap-y-3 border-y border-line py-5 sm:grid-cols-2">
-            {facts.map(([k, v]) => <div key={k} className="flex gap-4"><dt className="w-20 shrink-0 text-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
+    <>
+      <header data-ink="#161a24" data-bar="#bfd4ff" className="tone-sky wrap flex min-h-[88svh] flex-col justify-between gap-12 bg-(--page) pb-10 pt-24 lg:pb-12 lg:pt-28">
+        <Type as="p" lines={[due]} className={`text-lamp !leading-none ${due.startsWith("D-") ? "text-[min(34vw,46svh)]" : "text-[min(19vw,38svh)]"}`} />
+        <div className="grid items-end gap-x-16 gap-y-7 lg:grid-cols-[1fr_auto]">
+          <div className="min-w-0">
+            <p className="rise text-lg lg:text-xl">{job.org}</p>
+            <ViewTransition name={`job-${job.id}`} share="title" default="none"><h1 className="display mt-2 text-[clamp(2rem,4.6vw,4.6rem)]">{job.title}</h1></ViewTransition>
+          </div>
+          <a href="#compare" className="btn rise justify-self-start" style={{ "--i": 6 } as React.CSSProperties}>내 스펙과 비교</a>
+        </div>
+      </header>
+      <div className="wrap grid items-start gap-x-20 gap-y-20 pb-40 pt-10 lg:grid-cols-[1fr_30rem] lg:pt-20">
+        <article className="min-w-0">
+          <dl>
+            {facts.map(([k, v]) => <div key={k} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-line py-4 lg:grid-cols-[9rem_1fr]"><dt className="text-soft">{k}</dt><dd className="text-lg">{v}</dd></div>)}
           </dl>
-          {sections.map(([k, v]) => <section key={k} className="mt-7"><h2 className="text-lg font-bold">{k}</h2><p className="mt-2 whitespace-pre-line">{v}</p></section>)}
-          {job.url && <a className="btn btn-line mt-8" href={job.url} target="_blank" rel="noreferrer">잡알리오에서 원문 보기</a>}
+          {sections.map(([k, v]) => <section key={k} className="mt-16"><h2 className="display text-3xl lg:text-4xl">{k}</h2><p className="mt-5 max-w-2xl whitespace-pre-line text-[17px] leading-8 text-ink/90">{v}</p></section>)}
+          <div className="mt-16 flex flex-wrap items-center gap-6">{job.url && <a className="btn btn-line" href={job.url} target="_blank" rel="noreferrer">잡알리오에서 원문 보기</a>}<Link href="/jobs" className="link">공고 목록으로</Link></div>
         </article>
-        </ViewTransition>
-        <aside className="rise lg:sticky lg:top-24"><AnalysisPanel job={{ id: job.id, title: job.title, org: job.org }} /></aside>
+        <aside id="compare" className="scroll-mt-28 lg:sticky lg:top-28"><AnalysisPanel job={{ id: job.id, title: job.title, org: job.org }} /></aside>
       </div>
-    </div>
+    </>
   );
 }

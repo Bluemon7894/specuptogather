@@ -1,45 +1,37 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { useEffect } from "react";
 import { LoginLink, useAuth } from "./auth";
 
-const NAV = [["/jobs", "채용 공고"], ["/profile", "내 스펙"], ["/documents", "내 자소서"]] as const;
+const NAV = [["/jobs", "공고"], ["/profile", "내 스펙"], ["/documents", "자소서"]] as const;
 
 export function Header() {
   const path = usePathname();
-  const ref = useRef<HTMLElement>(null);
   const { user, loading, logout, error } = useAuth();
-  // 소개 화면은 메뉴 뒤까지 하늘이 이어지도록 메뉴 높이만큼 끌어올린다.
+  // 단색으로 꽉 찬 장면 위에서는 메뉴를 그 장면에 맞춘다. 장면이 밀려 올라가는 동안에는 글자가 겹치지 않게 바탕을 채운다.
   useEffect(() => {
-    const watch = new ResizeObserver(() => document.documentElement.style.setProperty("--head", `${ref.current?.offsetHeight ?? 0}px`));
-    watch.observe(ref.current!);
-    return () => watch.disconnect();
-  }, []);
+    const root = document.documentElement.style;
+    const match = () => {
+      const under = [...document.querySelectorAll<HTMLElement>("[data-ink]")].filter((el) => { const b = el.getBoundingClientRect(); return b.top <= 36 && b.bottom > 36; }).at(-1);
+      root.setProperty("--bar", under ? under.dataset.bar ?? (under.getBoundingClientRect().top < -1 ? getComputedStyle(under).backgroundColor : "transparent") : ""); root.setProperty("--bar-ink", under?.dataset.ink ?? "");
+    };
+    match(); window.addEventListener("scroll", match, { passive: true }); window.addEventListener("resize", match);
+    return () => { window.removeEventListener("scroll", match); window.removeEventListener("resize", match); };
+  }, [path]);
+  const item = (on: boolean) => `nav flex min-h-11 items-center whitespace-nowrap ${on ? "is-on" : ""}`;
   return (
-    <header ref={ref} className="site-header no-print">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 px-5 lg:px-6">
-        <Link href="/" className="display py-4 text-xl">스펙업투게더</Link>
-        <nav aria-label="주요 메뉴" className="order-last -mx-2 flex w-full sm:order-none sm:mx-0 sm:w-auto">
-          {NAV.map(([href, name]) => {
-            const on = path.startsWith(href);
-            return (
-              <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`relative px-2 pb-3 text-[15px] sm:px-3 sm:py-5 ${on ? "font-bold" : "font-medium opacity-80 hover:opacity-100"}`}>
-                {name}
-                {on && <motion.span layoutId="nav" className="absolute inset-x-2 bottom-1.5 h-[3px] bg-cobalt sm:inset-x-3 sm:bottom-3" transition={{ type: "spring", stiffness: 260, damping: 28 }} />}
-              </Link>
-            );
-          })}
+    <header className="site-header no-print fixed inset-x-0 top-0 z-50">
+      <div className="wrap flex h-16 items-center justify-between lg:h-20">
+        <Link href="/" className="flex min-h-11 items-center font-letter text-lg font-bold tracking-[-0.06em] lg:text-2xl">스펙업투게더</Link>
+        <nav aria-label="주요 메뉴" className="flex gap-3.5 text-[15px] sm:gap-8 lg:text-[17px]">
+          {NAV.map(([href, name]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className={item(path.startsWith(href))}>{name}</Link>)}
+          {loading ? <span className={`${item(false)} opacity-0`} aria-hidden>로그인</span> : user
+            ? <button className={item(false)} onClick={logout}>로그아웃</button>
+            : <LoginLink className={item(path === "/login")}>로그인</LoginLink>}
         </nav>
-        <div className="ml-auto">
-          {loading ? null : user ? (
-            <button className="min-h-11 px-2 text-sm opacity-80 hover:opacity-100" onClick={logout}>로그아웃</button>
-          ) : path !== "/login" && <LoginLink className="btn btn-sm">로그인</LoginLink>}
-        </div>
       </div>
-      {error && <p role="alert" className="bg-white px-5 py-2 text-center text-sm text-lack">{error}</p>}
+      {error && <p role="alert" className="wrap pb-3 text-sm text-lack">{error}</p>}
     </header>
   );
 }

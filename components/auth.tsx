@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { PageHead } from "./type";
 import { ProfileSchema, type Profile } from "@/lib/types";
 
 type Ctx = {
@@ -69,15 +70,15 @@ export function LoginLink({ className, children }: { className: string; children
   return <Link className={className} href={path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(path)}`}>{children}</Link>;
 }
 
-export function LoginGate({ title, children }: { title: string; children: React.ReactNode }) {
+export function LoginGate({ word, title, children }: { word: string; title: string; children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="py-24 text-center text-soft" role="status">불러오는 중이에요…</p>;
+  if (loading) return <p className="text-soft" role="status">불러오는 중이에요…</p>;
   if (user) return children;
   return (
-    <div className="card rise mx-auto my-12 max-w-md p-9 text-center">
-      <h1 className="display text-3xl">{title}</h1>
-      <p className="mt-2 text-soft">로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
-      <LoginLink className="btn mt-6 w-full">로그인하거나 가입하기</LoginLink>
+    <div>
+      <PageHead word={word} title={title} />
+      <p className="rise mt-7 text-lg text-soft">로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
+      <LoginLink className="btn rise mt-7">로그인하거나 가입하기</LoginLink>
     </div>
   );
 }
