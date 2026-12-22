@@ -101,10 +101,11 @@ const interviewPrompt = (job: JobDetail, profile: Profile, letter: string) => `$
 - tip: 학생이 적은 경험 중 무엇을 어떤 순서로 말하면 좋은지 두 문장 이내. 적지 않은 경험을 지어내지 마세요.`;
 
 // 정해진 모양의 답을 받는다. 제미나이 키가 없으면 Claude를 쓴다.
-async function structured<T extends z.ZodType>(schema: T, input: string): Promise<z.infer<T>> {
+// ask에는 AI에게 요구할 더 엄격한 모양을 따로 줄 수 있다.
+async function structured<T extends z.ZodType>(schema: T, input: string, ask: z.ZodType = schema): Promise<z.infer<T>> {
   const failed = new HttpError(502, "AI가 답을 끝내지 못했어요. 다시 시도해 주세요.");
   if (process.env.GEMINI_API_KEY) {
-    const { $schema: _, ...json } = z.toJSONSchema(schema);
+    const { $schema: _, ...json } = z.toJSONSchema(ask);
     const text = await askGemini({ system: RULES, input, schema: json });
     const parsed = schema.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
     if (!parsed.success) throw failed;
@@ -163,7 +164,7 @@ export async function pick(profile: Profile): Promise<Pick> {
 - check: 지원 전에 확인할 것 한 문장. 공고 원문을 읽으면 바로 알 수 있는 것만 쓰고, 합격 사례처럼 찾을 수 없는 것은 쓰지 마세요.
 - first: 위 공고들에 지원하려면 먼저 준비할 것 2~3개. title은 자격증 이름처럼 짧게, detail은 왜 필요한지 위 공고를 근거로 한 문장. 이미 가진 것은 빼고, 시험 날짜는 지어내지 마세요.
 - summary: 지금 학생의 상태를 냉정하게 두 문장 이내로. 회사 이름과 추천 개수는 쓰지 마세요.
-- 모든 문장은 "~해요", "~이에요", "~하세요"로 끝내세요. "~습니다", "~합니다", "~입니다"는 한 번도 쓰지 마세요. 예: "자격증이 없습니다" 대신 "자격증이 없어요".`);
+- 모든 문장은 "~해요", "~이에요", "~하세요"로 끝내세요. "~습니다", "~합니다", "~입니다"는 한 번도 쓰지 마세요. 예: "자격증이 없습니다" 대신 "자격증이 없어요".`, RawPicks.extend({ picks: RawPicks.shape.picks.length(details.length) }));
   const picks = choose(found.picks, details, profile), first = found.first.slice(0, 3);
   if (picks.length) return { summary: found.summary, picks, first };
   // 하나도 남지 않으면 이유를 기준대로 말한다. AI가 쓴 요약은 권하는 말일 수 있어 쓰지 않는다.

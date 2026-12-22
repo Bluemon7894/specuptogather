@@ -48,14 +48,20 @@ export function judge({ relatedCertificates, relatedExperiences, certificateAske
 }
 
 type RawPick = { jobId: string; related: boolean; must: "충족" | "확인 필요" | "부족"; certificate: string; certificateAsked: boolean; experience: string; reason: string; gap: string; check: string };
-// 추천할 수 있는 공고만 남긴다. 필수 조건이 부족하면 뺀다. 분야에 맞는 자격증이 없으면, 자격증을 보지 않는 인턴·계약직이고 이어지는 경험이 있을 때만 남긴다.
+// AI의 평가를 받아 추천할 공고를 정한다. 같은 스펙이면 같은 답이 나오도록, 자격증이 맞는지와 보여 주는 순서는 AI에게 맡기지 않는다.
 export function choose(found: RawPick[], jobs: (Post & { jobId: string; hireTypes: string[] })[], profile: Profile): Pick["picks"] {
-  return found.filter((p, i, all) => all.findIndex((x) => x.jobId === p.jobId) === i).flatMap(({ related, must, certificate, certificateAsked, experience, ...p }) => {
-    const job = jobs.find((j) => j.jobId === p.jobId);
+  const listed = profile.certificates.filter((c) => certificateFields(c));
+  return jobs.flatMap((job) => {
+    const p = found.find((x) => x.jobId === job.jobId);
+    if (!p || !p.related || p.must === "부족") return [];
     // AI가 지원할 수 없다고 잘라 말해 놓고 필수 조건은 괜찮다고 하는, 앞뒤가 안 맞는 답도 뺀다. "~면 지원할 수 없어요"처럼 조건이 붙은 말은 그대로 둔다.
-    if (!job || !related || must === "부족" || (/지원이 불가|지원할 수 없/.test(p.gap) && !/(면|경우|수도|때)[ ,]/.test(p.gap))) return [];
-    const cert = held([certificate], profile, job.fields).length > 0, regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
-    if (!cert && (regular || asks(certificateAsked, job) || !experienced([experience], profile))) return [];
-    return [{ ...p, fit: must === "충족" && cert ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];
+    if (/지원이 불가|지원할 수 없/.test(p.gap) && !/(면|경우|수도|때)[ ,]/.test(p.gap)) return [];
+    const cert = held([...listed, p.certificate], profile, job.fields).length > 0, regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
+    // 분야에 맞는 자격증이 없으면, 자격증을 보지 않는 인턴·계약직이고 이어지는 경험이 있을 때만 남긴다.
+    if (!cert && (regular || asks(p.certificateAsked, job) || !experienced([p.experience], profile))) return [];
+    // 병역은 스펙에 적는 칸이 없으니, 공고에 병역 조건이 있으면 반드시 확인하라고 말한다.
+    const army = /병역|군필/.test(job.qualification), known = p.must === "충족" && !army;
+    const check = army && !/병역|군필/.test(p.check) ? `병역을 마쳤거나 면제인 사람만 지원할 수 있는지 먼저 확인하세요. ${p.check}` : p.check;
+    return [{ jobId: p.jobId, reason: p.reason, gap: p.gap, check, fit: known && cert ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];
   }).sort((a, b) => Number(b.fit === "잘 맞아요") - Number(a.fit === "잘 맞아요")).slice(0, 4);
 }
