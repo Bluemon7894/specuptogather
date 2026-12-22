@@ -74,7 +74,7 @@ export function shape(raw: { record: Record<RecordPart, string[]>; awards: { tit
   let cut = false;
   const part = (k: RecordPart) => { const [t, c] = fit(raw.record[k].map((s) => hide(s, name).replace(/[ \t]+/g, " ").trim()).filter(Boolean), RECORD_MAX[k]); cut ||= c; return t; };
   const seen = new Set<string>();
-  const awards = raw.awards.map((a) => ({ title: hide(a.title, name).trim().slice(0, 100), date: a.date.trim().slice(0, 30) })).filter((a) => a.title && !seen.has(a.title + a.date) && seen.add(a.title + a.date));
+  const awards = raw.awards.map((a) => ({ title: hide(a.title, name).trim().slice(0, 100), date: a.date.trim().replace(/^(20\d\d)\s*[.\-/]\s*(\d{1,2})\b.*$/, (_, y, m) => `${y}년 ${Number(m)}월`).slice(0, 30) })).filter((a) => a.title && !seen.has(a.title + a.date) && seen.add(a.title + a.date));
   return { record: { subjects: part("subjects"), activities: part("activities"), career: part("career"), opinion: part("opinion") }, awards: awards.slice(0, 15), certificates: certificatesIn(raw.certificates.join("\n")).slice(0, 30), cut };
 }
 export const isEmptyRead = (r: RecordRead) => !r.awards.length && !r.certificates.length && !Object.values(r.record).some(Boolean);

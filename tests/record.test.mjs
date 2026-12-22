@@ -53,3 +53,7 @@ test("길면 공통 과목부터 덜어내고 저장할 수 있는 길이로 맞
   for (const k of Object.keys(RECORD_MAX)) assert.ok(got.record[k].length <= RECORD_MAX[k], k);
   assert.ok(ProfileSchema.safeParse({ ...emptyProfile, record: got.record }).success);
 });
+test("AI가 날짜를 다른 모양으로 적어도 똑같이 맞춘다", () => {
+  const dates = ["2025.05.20.", "2025-5-20", "2025년 5월"].map((date) => shape({ record: { subjects: [], activities: [], career: [], opinion: [] }, awards: [{ title: "은상", date }], certificates: [] }).awards[0].date);
+  assert.deepEqual(dates, ["2025년 5월", "2025년 5월", "2025년 5월"]);
+});
