@@ -196,7 +196,7 @@ export async function writeLetter(job: JobDetail, profile: Profile, gaps: string
 }
 
 export function toResponse(e: unknown) {
-  if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+  if (e instanceof HttpError) return Response.json({ error: e.message, detail: e.detail }, { status: e.status });
   if (e instanceof Error && (e.name === "TimeoutError" || e instanceof SyntaxError)) return Response.json({ error: "AI가 답을 끝내지 못했어요. 다시 시도해 주세요." }, { status: 504 });
   console.error("ai", e instanceof Error ? e.message : e);
   if (e instanceof Anthropic.AuthenticationError) {

@@ -29,9 +29,11 @@ async function open({ system, input, schema, signal }: Ask, stream: boolean) {
     if (/API_KEY_INVALID|API key/i.test(reason) || status === 401 || status === 403) throw new HttpError(503, "제미나이 키가 올바르지 않아요. GEMINI_API_KEY를 확인해 주세요.");
     if (status !== 404 && status !== 429 && status < 500) break;
   }
+  // 화면에는 보이지 않고 응답에만 담는 원인. 키처럼 보이는 글자는 지운다.
+  const detail = `${status} ${(reason.match(/"message"\s*:\s*"([^"]{0,300})/)?.[1] ?? "").replace(/[\w.-]{24,}/g, "***")}`;
   throw status === 429
-    ? new HttpError(429, "지금 AI 무료 사용량이 가득 찼어요. 1분쯤 뒤에 다시 시도해 주세요.")
-    : new HttpError(502, "AI 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.");
+    ? new HttpError(429, "지금 AI 무료 사용량이 가득 찼어요. 1분쯤 뒤에 다시 시도해 주세요.", detail)
+    : new HttpError(502, "AI 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.", detail);
 }
 
 export async function askGemini(ask: Ask): Promise<string> {
