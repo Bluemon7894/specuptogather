@@ -47,13 +47,13 @@ export function judge({ relatedCertificates, relatedExperiences, certificateAske
   return { ...a, score, verdict, limits: hit.map(([, , why]) => why) };
 }
 
-type RawPick = { jobId: string; must: "충족" | "확인 필요" | "부족"; certificate: string; certificateAsked: boolean; experience: string; reason: string; gap: string; check: string };
+type RawPick = { jobId: string; related: boolean; must: "충족" | "확인 필요" | "부족"; certificate: string; certificateAsked: boolean; experience: string; reason: string; gap: string; check: string };
 // 추천할 수 있는 공고만 남긴다. 필수 조건이 부족하면 뺀다. 분야에 맞는 자격증이 없으면, 자격증을 보지 않는 인턴·계약직이고 이어지는 경험이 있을 때만 남긴다.
 export function choose(found: RawPick[], jobs: (Post & { jobId: string; hireTypes: string[] })[], profile: Profile): Pick["picks"] {
-  return found.filter((p, i, all) => all.findIndex((x) => x.jobId === p.jobId) === i).flatMap(({ must, certificate, certificateAsked, experience, ...p }) => {
+  return found.filter((p, i, all) => all.findIndex((x) => x.jobId === p.jobId) === i).flatMap(({ related, must, certificate, certificateAsked, experience, ...p }) => {
     const job = jobs.find((j) => j.jobId === p.jobId);
-    // AI가 지원할 수 없다고 적어 놓고 추천하는 앞뒤가 안 맞는 답도 뺀다.
-    if (!job || must === "부족" || /지원이 불가|지원할 수 없|지원 자격이 (안|없)/.test(p.gap)) return [];
+    // AI가 지원할 수 없다고 잘라 말해 놓고 필수 조건은 괜찮다고 하는, 앞뒤가 안 맞는 답도 뺀다. "~면 지원할 수 없어요"처럼 조건이 붙은 말은 그대로 둔다.
+    if (!job || !related || must === "부족" || (/지원이 불가|지원할 수 없/.test(p.gap) && !/(면|경우|수도|때)[ ,]/.test(p.gap))) return [];
     const cert = held([certificate], profile, job.fields).length > 0, regular = job.hireTypes.some((h) => /정규|무기/.test(h) && !/비정규/.test(h));
     if (!cert && (regular || asks(certificateAsked, job) || !experienced([experience], profile))) return [];
     return [{ ...p, fit: must === "충족" && cert ? "잘 맞아요" as const : "도전해 볼 만해요" as const }];

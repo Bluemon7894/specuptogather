@@ -125,7 +125,7 @@ async function structured<T extends z.ZodType>(schema: T, input: string): Promis
 const RawAnalysis = AnalysisSchema.omit({ verdict: true, limits: true }).extend({ relatedCertificates: z.array(z.string()), relatedExperiences: z.array(z.string()), certificateAsked: z.boolean() });
 const RawPicks = z.object({
   summary: z.string(),
-  picks: z.array(z.object({ jobId: z.string(), must: z.enum(["충족", "확인 필요", "부족"]), certificate: z.string(), certificateAsked: z.boolean(), experience: z.string(), reason: z.string(), gap: z.string(), check: z.string() })),
+  picks: z.array(z.object({ jobId: z.string(), related: z.boolean(), must: z.enum(["충족", "확인 필요", "부족"]), certificate: z.string(), certificateAsked: z.boolean(), experience: z.string(), reason: z.string(), gap: z.string(), check: z.string() })),
   first: z.array(z.object({ title: z.string(), detail: z.string() })),
 });
 export const analyze = async (job: JobDetail, profile: Profile) => judge(await structured(RawAnalysis, analysisPrompt(job, profile)), profile, job);
@@ -149,10 +149,11 @@ export async function pick(profile: Profile): Promise<Pick> {
   });
   const found = await structured(RawPicks, `<job>\n${JSON.stringify(details, null, 1)}\n</job>\n<profile>\n${JSON.stringify(profile, null, 1)}\n</profile>
 
-위 공고 가운데 이 학생이 지금 실제로 지원할 만한 것만 좋은 순서로 최대 4개 골라 주세요. 자신 있게 권할 공고가 없으면 picks를 빈 배열로 두세요. 개수를 채우려고 억지로 고르지 마세요.
-- 장애인, 보훈대상자, 경력자만 뽑는 공고처럼 학생이 지원할 수 없거나 자격이 맞는지 알 수 없는 제한 채용은 고르지 마세요.
-- 직무에 쓰이는 자격증과 경험이 있는지를 가장 크게 보고, 그다음 희망 지역, 고용 안정성, 남은 준비 기간을 보세요. 전공이 같다는 것만으로 고르지 마세요.
+위 공고를 하나도 빼지 말고 모두 평가해서, 이 학생에게 맞는 순서로 picks에 넣어 주세요. 어느 공고를 보여 줄지는 답을 받은 뒤에 따로 정하니, 맞지 않는 공고도 그대로 사실만 적으세요.
+- 장애인, 보훈대상자, 경력자만 뽑는 공고처럼 학생이 지원할 수 없는 제한 채용은 must를 "부족"으로 하세요.
+- 순서는 직무에 쓰이는 자격증과 경험이 있는지를 가장 크게 보고, 그다음 희망 지역, 고용 안정성, 남은 준비 기간을 보세요. 전공이 같다는 것만으로 고르지 마세요.
 - jobId: 위 목록에 있는 값 그대로.
+- related: 실제로 하게 될 일이 학생의 전공과 직접 이어지면 true, 아니면 false.
 - must: 공고의 필수 조건을 학생이 채우는지. 공고가 꼭 요구하는 자격증, 운전면허, 교육 이수가 certificates에 없으면 가지고 있지 않은 것이니 "부족". 병역, 근무 가능일, 신체 조건처럼 프로필에 적는 칸이 없는 필수 조건이 남으면 "확인 필요".
 - certificate: 학생의 certificates 중 이 직무에 직접 쓰이는 것 하나를 적힌 그대로. 없으면 빈 문자열. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 안 됩니다. 다른 분야의 자격증도 넣지 마세요.
 - certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
