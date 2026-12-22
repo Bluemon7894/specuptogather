@@ -58,9 +58,9 @@ export function Features() {
   });
   useEffect(() => { window.dispatchEvent(new Event("scroll")); }, [base]); // 메뉴 글자색을 장면에 맞춘다
 
-  if (!on) return <div>{SCENES.map((s) => <div key={s.word} data-ink={s.ink} style={{ background: s.tone, color: s.ink }} className="scene-box wrap min-h-svh"><Content s={s} p={1} /></div>)}</div>;
+  if (!on) return <div>{SCENES.map((s) => <div key={s.word} data-stop="" data-ink={s.ink} style={{ background: s.tone, color: s.ink }} className="scene-box wrap min-h-svh"><Content s={s} p={1} /></div>)}</div>;
   return (
-    <div ref={box} className="relative" style={{ height: `${SCENES.length * 210}svh` }}>
+    <div ref={box} data-stop={SCENES.map((_, i) => ((i + 0.54) / (SCENES.length - 1 + HOLD)).toFixed(4)).join(" ")} className="relative" style={{ height: `${SCENES.length * 210}svh` }}>
       <div ref={stage} data-ink={SCENES[base].ink} style={{ background: SCENES[0].tone }} className="sticky top-0 h-svh overflow-hidden">
         {SCENES.map((s, i) => <div key={s.word} inert={shown !== i} data-in={shown === i ? "1" : "0"} style={{ color: s.ink }} className={`scene scene-box scene-${s.word.toLowerCase()} wrap absolute inset-0`}><Content s={s} p={i === shown ? p : i < base || (i === base && shown === -1) ? 1 : 0} /></div>)}
       </div>

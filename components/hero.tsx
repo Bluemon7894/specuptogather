@@ -44,7 +44,10 @@ export function Hero() {
         ))}
       </div>
       <div className="wrap flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <h1 className="text-[1.6rem] font-bold leading-[1.32] tracking-[-0.035em] lg:text-[2.6rem] lg:leading-[1.28]"><span className="sr-only">스펙업투게더, </span>직업계고 학생의 취업 준비,<br />처음부터 끝까지 함께해요</h1>
+        <div>
+          <h1 className="text-[1.6rem] font-bold leading-[1.32] tracking-[-0.035em] lg:text-[2.6rem] lg:leading-[1.28]"><span className="sr-only">스펙업투게더, </span>직업계고 학생의 취업 준비,<br />처음부터 끝까지 함께해요</h1>
+          <p className="mt-5 hidden items-center gap-3 text-[17px] [@media(hover:hover)_and_(min-width:64rem)]:flex"><kbd className="latin rounded-md border-[1.5px] border-current px-3 pb-[7px] pt-2 text-[12px] !leading-none">SPACE</kbd>를 누르면 하나씩 설명해 드려요</p>
+        </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/profile" transitionTypes={slide("/", "/profile")} className={`btn ${turn % 3 ? "" : "btn-white"}`}>시작하기</Link>
           <Link href="/jobs" transitionTypes={slide("/", "/jobs")} className="btn btn-clear">채용 공고 보기</Link>
@@ -61,7 +64,7 @@ export function Closing() {
   return (
     <>
     <div aria-hidden data-ink="#161a24" data-bar="transparent" className="relative z-10 h-[70svh] bg-linear-to-b from-ground to-lamp" />
-    <section data-ink="#ffffff" className="relative z-10 flex min-h-svh flex-col justify-between gap-16 bg-lamp pb-8 pt-28 text-white">
+    <section data-stop="" data-ink="#ffffff" className="relative z-10 flex min-h-svh flex-col justify-between gap-16 bg-lamp pb-8 pt-28 text-white">
       <div className="wrap">
         <p aria-hidden lang="en" className="latin text-[20vw] !leading-[.86] lg:text-[16.5vw]"><Rolling text="YOUR" /><br /><Rolling text="TURN" /></p>
         <div className="mt-10 flex flex-wrap items-end justify-between gap-8 lg:mt-14">
