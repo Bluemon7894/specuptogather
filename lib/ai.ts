@@ -20,6 +20,7 @@ const RULES = `당신은 직업계고(특성화고·마이스터고) 학생의 �
 - 냉정하게 평가하세요. 듣기 좋은 말은 취업에 도움이 되지 않습니다. 부족하면 무엇이 왜 부족한지 먼저 말하고, 근거 없는 칭찬과 "좋은 기회예요", "충분해요" 같은 격려는 쓰지 마세요. 사람을 깎아내리지는 말고 사실만 말하세요.
 - 고등학생이 바로 이해할 쉬운 한국어로 쓰세요.
 - 결과는 학생 본인이 바로 읽습니다. 설명과 조언에서는 "학생", "본인", "지원자"라고 부르지 마세요. 부르는 말은 되도록 빼고, 없으면 뜻이 흐려질 때만 "당신"을 한 번 쓰세요. "~해요", "~이에요" 말투로 쓰세요. "~습니다"로 끝내지 마세요. 회사에 내는 자기소개서 글만 "저"를 주어로 "~습니다"로 쓰세요.
+- <profile>의 record는 선생님이 쓴 학교생활기록부입니다. 학생이 실제로 한 일만 근거로 쓰고, "우수함", "돋보임" 같은 칭찬은 근거로 삼지 마세요. awards도 상 이름보다 무엇을 해서 받았는지를 보세요.
 - 공고가 요구하지 않은 자격증을 "필수"라고 하지 마세요. 있으면 유리한 것과 꼭 필요한 것을 구분하세요.`;
 
 const Body = z.object({
@@ -72,7 +73,8 @@ const analysisPrompt = (job: JobDetail, profile: Profile) => `${context(job, pro
   40~59: 자격증이나 경험 중 하나가 약함
   39 이하: 필수 조건을 못 채우거나 직무 자격증이 없음
 - relatedCertificates: <profile>의 certificates 중 이 직무에 직접 쓰이는 것만 적힌 그대로. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 넣지 말고, 다른 분야의 자격증(전기 공고에 제빵기능사 등)도 넣지 마세요. 없으면 빈 배열.
-- relatedExperiences: <profile>의 experiences 중 이 직무와 직접 이어지는 것의 title을 적힌 그대로. 없으면 빈 배열.
+- relatedExperiences: <profile>의 experiences와 awards 중 이 직무와 직접 이어지는 것의 title을 적힌 그대로. 개근상, 모범상, 봉사상처럼 직무와 상관없는 상은 넣지 마세요. 없으면 빈 배열.
+- recordQuote: <profile>의 record(생기부)에서 이 직무와 가장 직접 이어지는 부분을 한 군데만, 고치지 말고 적힌 그대로 15~80자. 성실하다, 책임감 있다 같은 태도 칭찬은 안 됩니다. 없으면 빈 문자열.
 - certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
 - summary: 두 문장 이내. 첫 문장은 지금 지원하면 가장 걸리는 약점, 둘째 문장은 그래도 내세울 수 있는 점. 내세울 것이 없으면 없다고 쓰세요. 공고 이름은 되풀이하지 마세요.
 - strengths: 이 공고에서 실제로 통할 강점 0~3개. 억지로 채우지 마세요.
@@ -85,6 +87,7 @@ const letterPrompt = (job: JobDetail, profile: Profile, gaps: string[]) => `${co
 - 항목은 네 개이고 각 제목 줄은 "## "로 시작합니다: 지원동기 / 직무 역량 / 실습·프로젝트 경험 / 입사 후 계획
 - 항목마다 공백 포함 350~500자이고, 여섯 문장 이상 쓰세요. 300자보다 짧으면 안 됩니다. 학생이 적은 경험을 상황, 그때 한 생각, 행동, 결과, 이 일에 어떻게 쓸지 순서로 풀어 쓰세요.
 - 공공기관 블라인드 채용이므로 학교명, 출신 지역, 나이, 성별, 가족관계를 쓰지 마세요.
+- record(생기부)와 awards에서도 이 직무와 이어지는 일을 골라 쓰세요. 생기부 문장을 베끼지 말고 "저"가 한 일로 바꿔 쓰고, 선생님의 칭찬은 옮기지 마세요. 개근상처럼 직무와 상관없는 상은 쓰지 마세요.
 - 꼭 필요한데 학생이 적지 않은 내용은 지어내지 말고 [여기에 구체적인 내용을 적어 주세요] 같은 대괄호 안내로 남기세요.
 - <gaps>는 참고만 하세요. 병역, 근무 가능일, 학력처럼 서류로 확인하는 조건은 글에 쓰지 말고, 없는 자격증을 "가지고 있지 않다"고 밝히지도 마세요. 채울 점은 "입사 후 계획"에서 배우고 싶은 것으로만 쓰세요.
 - 결과는 학생이 적은 데까지만 쓰세요. "사고를 예방했다"처럼 적지 않은 성과를 덧붙이지 마세요.
@@ -95,7 +98,7 @@ const interviewPrompt = (job: JobDetail, profile: Profile, letter: string) => `$
 <letter>\n${letter}\n</letter>
 
 이 공고의 면접에서 이 학생이 받을 만한 질문을 5개 만들어 주세요.
-- 두 개 이상은 학생이 적은 경험이나 자기소개서 문장을 구체적으로 짚는 질문, 두 개 이상은 공고의 직무와 조건에서 나온 질문으로 하세요.
+- 두 개 이상은 학생이 적은 경험이나 자기소개서 문장을 구체적으로 짚는 질문(수상과 생기부 활동도 포함), 두 개 이상은 공고의 직무와 조건에서 나온 질문으로 하세요.
 - question: 면접관이 실제로 말하듯 한 문장. 학교명, 출신 지역, 나이, 성별, 가족관계는 묻지 마세요.
 - why: 이 질문이 나올 만한 근거를 공고나 자기소개서에서 찾아 한 문장으로.
 - tip: 학생이 적은 경험 중 무엇을 어떤 순서로 말하면 좋은지 두 문장 이내. 적지 않은 경험을 지어내지 마세요.`;
@@ -123,7 +126,7 @@ async function structured<T extends z.ZodType>(schema: T, input: string, ask: z.
   return res.parsed_output;
 }
 
-const RawAnalysis = AnalysisSchema.omit({ verdict: true, limits: true }).extend({ relatedCertificates: z.array(z.string()), relatedExperiences: z.array(z.string()), certificateAsked: z.boolean() });
+const RawAnalysis = AnalysisSchema.omit({ verdict: true, limits: true }).extend({ relatedCertificates: z.array(z.string()), relatedExperiences: z.array(z.string()), recordQuote: z.string(), certificateAsked: z.boolean() });
 const RawPicks = z.object({
   summary: z.string(),
   picks: z.array(z.object({ jobId: z.string(), related: z.boolean(), must: z.enum(["충족", "확인 필요", "부족"]), certificate: z.string(), certificateAsked: z.boolean(), experience: z.string(), reason: z.string(), gap: z.string(), check: z.string() })),
@@ -161,8 +164,8 @@ export async function pick(profile: Profile): Promise<Pick> {
 - must: 공고의 필수 조건을 학생이 채우는지. 공고가 꼭 요구하는 자격증, 운전면허, 교육 이수가 certificates에 없으면 가지고 있지 않은 것이니 "부족". 우대나 가점 조건이 모자란 것은 "부족"이 아닙니다. 병역, 근무 가능일, 신체 조건, 결격사유처럼 프로필에 적는 칸이 없는 필수 조건이 남으면 "확인 필요".
 - certificate: 학생의 certificates 중 이 직무에 직접 쓰이는 것 하나를 적힌 그대로. 없으면 빈 문자열. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 안 됩니다. 다른 분야의 자격증도 넣지 마세요.
 - certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
-- experience: 학생의 experiences 중 이 직무와 직접 이어지는 것 하나의 title을 적힌 그대로. 없으면 빈 문자열.
-- reason: 학생이 적은 자격증이나 경험을 하나 이상 짚어 한두 문장. "합격할 수 있다"거나 "유리하다"고 말하지 마세요.
+- experience: 학생의 experiences와 awards 중 이 직무와 직접 이어지는 것 하나의 title을 적힌 그대로. 개근상, 모범상은 안 됩니다. 없으면 빈 문자열.
+- reason: 학생이 적은 자격증, 경험, 수상, 생기부 활동을 하나 이상 짚어 한두 문장. "합격할 수 있다"거나 "유리하다"고 말하지 마세요.
 - gap: 이 공고에서 다른 지원자에게 밀릴 수 있는 점을 한 문장으로 분명하게.
 - check: 지원 전에 확인할 것 한 문장. 공고 원문을 읽으면 바로 알 수 있는 것만 쓰고, 합격 사례처럼 찾을 수 없는 것은 쓰지 마세요.
 - first: 위 공고들에 지원하려면 먼저 준비할 것 2~3개. title은 자격증 이름처럼 짧게, detail은 왜 필요한지 위 공고를 근거로 한 문장. 이미 가진 것은 빼고, 시험 날짜는 지어내지 마세요.
@@ -194,6 +197,7 @@ export const assist = (job: JobDetail, profile: Profile, help: Help) => structur
 
 공공기관 자기소개서의 한 항목을 학생과 함께 쓰는 중입니다. ${TASKS[help.action]}
 - message: 학생에게 건네는 한 문장.
+- 경험은 experiences뿐 아니라 awards와 record(생기부)에서도 찾으세요. 생기부 문장은 베끼지 말고 "저"가 한 일로 바꿔 쓰세요.
 - 글에는 학생이 적지 않은 경험이나 수치를 지어내지 말고, 꼭 필요하면 [구체적인 내용]처럼 대괄호로 남기세요.
 - 학교명, 출신 지역, 나이, 성별, 가족관계는 글에 쓰지 마세요. 병역, 근무 가능일, 학력처럼 서류로 확인하는 조건도 쓰지 말고, 글에 있으면 빼세요.
 - suggestion에는 제목이나 "##" 없이 본문만 쓰세요.`);

@@ -2,6 +2,16 @@ import { z } from "zod";
 
 const text = (max: number) => z.string().trim().max(max);
 
+// 생기부를 붙여 넣다 보면 딸려 오는 번호는 저장하기 전에, 그리고 AI에게 보내기 전에 지운다.
+export const scrub = (s: string) => s
+  .replace(/\d{6}\s*[-–]\s*[1-8]\d{6}/g, "(번호 지움)")
+  .replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/g, "(번호 지움)")
+  .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "(이메일 지움)");
+const clean = (max: number) => text(max).transform(scrub);
+export const RECORD_PARTS = { subjects: "교과 세특", activities: "동아리·봉사·자율", career: "진로 활동", opinion: "행동 특성" } as const;
+export type RecordPart = keyof typeof RECORD_PARTS;
+const emptyRecord = { subjects: "", activities: "", career: "", opinion: "" };
+
 export const ProfileSchema = z.object({
   schoolType: text(30),
   major: text(30),
@@ -13,6 +23,9 @@ export const ProfileSchema = z.object({
     .array(z.object({ title: text(100), period: text(50), description: text(1000) }))
     .max(10),
   strengths: text(1000),
+  // 나중에 더한 칸이라, 이 칸 없이 저장된 스펙도 그대로 열리게 기본값을 둔다.
+  awards: z.array(z.object({ title: text(100), date: text(30), description: clean(500) })).max(15).default([]),
+  record: z.object({ subjects: clean(4000), activities: clean(3000), career: clean(3000), opinion: clean(2000) }).default(emptyRecord),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -25,10 +38,13 @@ export const emptyProfile: Profile = {
   skills: [],
   experiences: [],
   strengths: "",
+  awards: [],
+  record: emptyRecord,
 };
+export const hasRecord = (p: Profile) => Object.values(p.record).some((v) => v.trim());
 
 export const isProfileReady = (p: Profile | null): p is Profile =>
-  !!p && !!p.major && (p.certificates.length > 0 || p.skills.length > 0 || p.experiences.length > 0);
+  !!p && !!p.major && (p.certificates.length > 0 || p.skills.length > 0 || p.experiences.length > 0 || p.awards.length > 0 || hasRecord(p));
 
 export type Job = {
   id: string;

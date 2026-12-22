@@ -119,6 +119,7 @@ export function LetterEditor({ jobId }: { jobId: string }) {
             <Row name="자격증">{profile.certificates.join(", ") || "없음"}</Row>
             <Row name="보유 기술">{profile.skills.join(", ") || "없음"}</Row>
             <Row name="경험">{profile.experiences.length ? profile.experiences.map((x, i) => <div key={i} className="mb-4"><b>{x.title}</b> <span className="text-soft">{x.period}</span><p className="whitespace-pre-line">{x.description}</p></div>) : "없음"}</Row>
+            {profile.awards.length > 0 && <Row name="수상">{profile.awards.map((x, i) => <div key={i} className="mb-3"><b>{x.title}</b> <span className="text-soft">{x.date}</span>{x.description && <p className="whitespace-pre-line">{x.description}</p>}</div>)}</Row>}
           </article>
           <button className="btn no-print mt-5" onClick={() => window.print()}>인쇄하거나 PDF로 저장</button>
         </>
@@ -164,7 +165,7 @@ function Beside({ saved, profile }: { saved: SavedDoc; profile: Profile }) {
       {wants.length ? <ul className="mt-2">{wants.map((x, i) => <li key={i} className="flex justify-between gap-4 border-t border-line py-2.5 text-[15px] leading-snug"><span>{x.name}</span><b className={`shrink-0 ${x.status === "충족" ? "text-lamp" : x.status === "부족" ? "text-lack" : "text-part"}`}>{x.status}</b></li>)}</ul>
         : <p className="mt-2 text-[15px] text-soft">먼저 비교해 두면 여기에 조건이 정리돼요. <Link href={`/jobs/${saved.jobId}#compare`} className="whitespace-nowrap font-semibold text-ink underline underline-offset-4">비교하러 가기</Link></p>}
       <h2 className="mt-9 text-lg font-bold">꺼내 쓸 수 있는 경험</h2>
-      <ul className="mt-2">{profile.experiences.filter((x) => x.title).slice(0, 5).map((x, i) => <li key={i} className="border-t border-line py-2.5 text-[15px] leading-snug"><b className="font-semibold">{x.title}</b><span className="block text-soft">{x.period}</span></li>)}</ul>
+      <ul className="mt-2">{[...profile.experiences.slice(0, 5), ...profile.awards.slice(0, 3).map((x) => ({ title: x.title, period: x.date }))].filter((x) => x.title).map((x, i) => <li key={i} className="border-t border-line py-2.5 text-[15px] leading-snug"><b className="font-semibold">{x.title}</b><span className="block text-soft">{x.period}</span></li>)}</ul>
       {made.length > 0 && <p className="border-t border-line pt-2.5 text-[15px] leading-relaxed text-soft">{made.join(", ")}</p>}
     </aside>
   );

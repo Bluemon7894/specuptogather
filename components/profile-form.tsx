@@ -6,7 +6,7 @@ import { Picker } from "./picker";
 import { PageHead } from "./type";
 import { findCertificates, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
 import { SAMPLE_PROFILE } from "@/lib/sample-profile";
-import { emptyProfile, type Profile } from "@/lib/types";
+import { emptyProfile, hasRecord, RECORD_PARTS, type Profile, type RecordPart } from "@/lib/types";
 
 // 쉼표로 여러 개를 적어도 되고, 중복은 한 번만 남긴다.
 const mergeTags = (values: string[], text: string) =>
@@ -22,6 +22,9 @@ export function ProfileForm() {
   const setExp = (i: number, patch: Partial<Profile["experiences"][number]>) =>
     set("experiences", form.experiences.map((e, n) => (n === i ? { ...e, ...patch } : e)));
 
+  const setAward = (i: number, patch: Partial<Profile["awards"][number]>) =>
+    set("awards", form.awards.map((e, n) => (n === i ? { ...e, ...patch } : e)));
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.major) {
@@ -32,7 +35,7 @@ export function ProfileForm() {
     setState("saving");
     try {
       // Enter를 누르지 않고 입력칸에 남겨 둔 내용도 함께 저장한다.
-      await saveProfile({ ...form, certificates: mergeTags(form.certificates, drafts.certificates), skills: mergeTags(form.skills, drafts.skills), experiences: form.experiences.filter((x) => x.title.trim() || x.description.trim()) });
+      await saveProfile({ ...form, certificates: mergeTags(form.certificates, drafts.certificates), skills: mergeTags(form.skills, drafts.skills), experiences: form.experiences.filter((x) => x.title.trim() || x.description.trim()), awards: form.awards.filter((x) => x.title.trim()) });
       setDrafts({ certificates: "", skills: "" });
       setState("saved");
     } catch { setState("error"); }
@@ -79,6 +82,24 @@ export function ProfileForm() {
         {form.experiences.length < 10 && <button type="button" className="btn btn-line btn-sm mt-4" onClick={() => set("experiences", [...form.experiences, { title: "", period: "", description: "" }])}>경험 추가</button>}
       </section>
       <section className="mt-24">
+        <h2 className="display text-3xl lg:text-4xl">수상 기록</h2>
+        <p className="mt-3 text-soft">무엇을 해서 받았는지 적어 주세요. 전공과 이어지는 상만 평가에 들어가고, 개근상 같은 상은 점수를 올리지 않아요.</p>
+        <div className="mt-8 space-y-10">
+          {form.awards.map((x, i) => (
+            <div key={i} className="space-y-6 border-t border-line pt-7">
+              <div className="grid gap-6 sm:grid-cols-[2fr_1fr]">
+                <label><span className="label">상 이름</span><input className="field" maxLength={100} value={x.title} onChange={(e) => setAward(i, { title: e.target.value })} placeholder="예: 기능경진대회 전기 부문 은상" /></label>
+                <label><span className="label">받은 때</span><input className="field" maxLength={30} value={x.date} onChange={(e) => setAward(i, { date: e.target.value })} placeholder="예: 2026년 5월" /></label>
+              </div>
+              <label className="block"><span className="label">무엇을 해서 받았나요</span><textarea className="field" rows={2} maxLength={500} value={x.description} onChange={(e) => setAward(i, { description: e.target.value })} /></label>
+              <button type="button" className="min-h-11 text-sm text-lack" onClick={() => set("awards", form.awards.filter((_, n) => n !== i))}>이 상 삭제</button>
+            </div>
+          ))}
+        </div>
+        {form.awards.length < 15 && <button type="button" className="btn btn-line btn-sm mt-4" onClick={() => set("awards", [...form.awards, { title: "", date: "", description: "" }])}>수상 추가</button>}
+      </section>
+      <RecordBox record={form.record} onChange={(v) => set("record", v)} />
+      <section className="mt-24">
         <label><span className="display block text-3xl lg:text-4xl">강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
       </section>
       <div className="save-bar sticky bottom-0 z-10 mt-14 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink bg-(--page) py-4">
@@ -94,14 +115,37 @@ export function ProfileForm() {
   );
 }
 
+const RECORD_HINT: Record<RecordPart, [number, string]> = {
+  subjects: [4000, "예: 전기 설비 - 시퀀스 제어 실습에서 회로를 스스로 설계하고…"],
+  activities: [3000, "예: 전기 안전 동아리에서 실습실 점검을 맡아…"],
+  career: [3000, "예: 발전 설비를 견학하고 설비 보전 업무를 조사해…"],
+  opinion: [2000, "예: 맡은 일을 끝까지 확인하며…"],
+};
+// 생기부는 길어서 한 번에 한 부분씩 펼친다. 채운 부분에는 글자 수가 보인다.
+function RecordBox({ record, onChange }: { record: Profile["record"]; onChange: (v: Profile["record"]) => void }) {
+  const [part, setPart] = useState<RecordPart>("subjects"), [max, hint] = RECORD_HINT[part];
+  return (
+    <section className="mt-24">
+      <h2 className="display text-3xl lg:text-4xl">학교생활기록부</h2>
+      <p className="mt-3 text-soft">나이스나 정부24에서 받은 생기부에서 필요한 부분만 복사해 붙여 넣으세요. AI는 칭찬이 아니라 실제로 한 일만 봐요. 이름과 학교 이름은 지워 주세요. 전화번호와 주민등록번호는 저장할 때 저절로 지워요.</p>
+      <div className="mt-7 flex flex-wrap gap-2" role="group" aria-label="생기부 부분">
+        {(Object.keys(RECORD_PARTS) as RecordPart[]).map((k) => <button key={k} type="button" aria-pressed={part === k} onClick={() => setPart(k)} className={`min-h-11 rounded-lg px-4 transition-colors duration-500 ${part === k ? "bg-lamp font-semibold text-ground" : "ring-1 ring-inset ring-line hover:bg-hot hover:ring-hot"}`}>{RECORD_PARTS[k]}{record[k].trim() && <span className="ml-2 text-sm font-normal">{record[k].length.toLocaleString()}자</span>}</button>)}
+      </div>
+      <label key={part} className="rise mt-6 block"><span className="label">{RECORD_PARTS[part]}</span><textarea className="field" rows={8} maxLength={max} value={record[part]} placeholder={hint} onChange={(e) => onChange({ ...record, [part]: e.target.value })} /></label>
+      <p className="mt-1 text-right text-sm text-soft">{record[part].length.toLocaleString()} / {max.toLocaleString()}자</p>
+    </section>
+  );
+}
+
 // 스펙이 하나 늘 때마다 숫자가 돌아 나온다.
 function SpecCount({ form }: { form: Profile }) {
-  const done = form.experiences.filter((x) => x.title.trim()).length, total = form.certificates.length + form.skills.length + done;
+  const done = form.experiences.filter((x) => x.title.trim()).length, won = form.awards.filter((x) => x.title.trim()).length, total = form.certificates.length + form.skills.length + done + won;
   return (
     <aside className="fixed bottom-12 right-11 hidden text-right lg:block" aria-label="입력한 스펙 요약">
       <p key={total} className="turn display text-[min(26vw,54svh)] !leading-[.9] text-lamp">{total}</p>
       <p className="mt-6 text-xl font-semibold">{form.major ? `${form.major} · ${form.grade}` : "전공을 골라 주세요"}</p>
-      <p>자격증 {form.certificates.length}, 기술 {form.skills.length}, 경험 {done}</p>
+      <p>자격증 {form.certificates.length}, 기술 {form.skills.length}, 경험 {done}, 수상 {won}</p>
+      {hasRecord(form) && <p>생기부 반영</p>}
     </aside>
   );
 }

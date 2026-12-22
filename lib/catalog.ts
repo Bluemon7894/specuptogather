@@ -1,4 +1,4 @@
-import { CERTIFICATES } from "./certificates";
+import { CERTIFICATES } from "./certificates.ts";
 
 // 전공 계열 → 공공기관 채용 API의 NCS 직무 분류명
 export const MAJORS: Record<string, string[]> = {

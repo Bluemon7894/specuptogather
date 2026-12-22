@@ -1,5 +1,5 @@
-import { certificateFields, MAJORS } from "./catalog";
-import type { Analysis, Pick, Profile } from "./types";
+import { certificateFields, MAJORS } from "./catalog.ts";
+import type { Analysis, Pick, Profile } from "./types.ts";
 
 /* 냉정한 평가 기준. AI가 점수를 후하게 주더라도 여기서 정한 상한을 넘지 못한다. */
 
@@ -20,23 +20,29 @@ export const held = (names: string[], profile: Profile, fields: string[]) => {
   });
 };
 export const jobCertificates = (profile: Profile) => held(profile.certificates, profile, MAJORS[profile.major] ?? []);
-const experienced = (names: string[], profile: Profile) => profile.experiences.some((x) => x.title && names.some((n) => same(n, x.title)));
+// 상장도 직무와 이어지면 경험으로 친다. 다만 개근상이나 모범상은 일을 할 줄 안다는 증거가 아니다.
+const MANNERS = /개근|정근|모범|선행|효행|봉사|출석/;
+const experienced = (names: string[], profile: Profile) => [...profile.experiences, ...profile.awards.filter((a) => !MANNERS.test(a.title))].some((x) => x.title && names.some((n) => same(n, x.title)));
+// AI가 생기부에서 찾았다는 문장이 정말 생기부에 있는지 본다. 짧은 낱말은 우연히 맞을 수 있어 인정하지 않는다.
+const quoted = (quote: string, profile: Profile) => { const q = quote.replace(/[\s."“”'…]/g, ""); return q.length >= 10 && Object.values(profile.record).some((v) => v.replace(/[\s."“”'…]/g, "").includes(q)); };
 // AI가 놓쳐도 공고에 기술 자격 이름이 나오면 자격증을 보는 공고로 친다.
 const asks = (said: boolean, post: Post) => said || /기능사|산업기사|기술사|자격증/.test(post.qualification + post.preference);
 
 export type Verdict = NonNullable<Analysis["verdict"]>;
-type Raw = Omit<Analysis, "verdict" | "limits"> & { relatedCertificates: string[]; relatedExperiences: string[]; certificateAsked: boolean };
+type Raw = Omit<Analysis, "verdict" | "limits"> & { relatedCertificates: string[]; relatedExperiences: string[]; recordQuote: string; certificateAsked: boolean };
 
-export function judge({ relatedCertificates, relatedExperiences, certificateAsked, ...a }: Raw, profile: Profile, post: Post): Analysis {
+export function judge({ relatedCertificates, relatedExperiences, recordQuote, certificateAsked, ...a }: Raw, profile: Profile, post: Post): Analysis {
   const must = a.requirements.filter((r) => r.kind === "필수"), count = (s: string) => must.filter((r) => r.status === s).length;
-  const certs = held(relatedCertificates, profile, post.fields).length, worked = experienced(relatedExperiences, profile), asked = asks(certificateAsked, post);
+  const certs = held(relatedCertificates, profile, post.fields).length, worked = experienced(relatedExperiences, profile), asked = asks(certificateAsked, post), noted = quoted(recordQuote, profile);
   const caps: [boolean, number, string][] = [
     [count("부족") >= 2, 20, `필수 조건 ${count("부족")}개를 채우지 못했어요.`],
     [count("부족") === 1, 35, "필수 조건 하나를 채우지 못했어요. 이대로면 서류에서 떨어질 수 있어요."],
-    [!certs && !worked, 20, "이 일과 이어지는 자격증도 경험도 없어요."],
+    [!certs && !worked && !noted, 20, "이 일과 이어지는 자격증도 경험도 없어요."],
+    [!certs && !worked && noted, 30, "이어지는 활동이 생기부에만 있어요. 자격증도, 직접 해 본 실습이나 프로젝트도 없어요."],
     [!certs && worked && asked, 40, "이 일과 이어지는 자격증이 없어요. 자격증을 가진 지원자에게 밀려요."],
     [!certs && worked && !asked, 60, "자격증을 보는 공고는 아니지만, 관련 자격증이 없어 경험만으로 평가받아요."],
-    [!!certs && !worked, 55, "이 일과 이어지는 실습이나 프로젝트 경험이 없어요."],
+    [!!certs && !worked && !noted, 55, "이 일과 이어지는 실습이나 프로젝트 경험이 없어요."],
+    [!!certs && !worked && noted, 65, "이어지는 활동이 생기부에만 있어요. 실습이나 프로젝트로 내세울 것이 더 필요해요."],
     [count("일부 충족") > 0, 65, "필수 조건 가운데 일부만 채운 것이 있어요."],
     [count("확인 필요") >= 2, 70, `스펙에 적혀 있지 않아 확인해야 할 필수 조건이 ${count("확인 필요")}개예요.`],
     [count("확인 필요") === 1, 80, "스펙에 적혀 있지 않아 확인해야 할 필수 조건이 하나 있어요."],
