@@ -19,7 +19,7 @@ service cloud.firestore {
       allow update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['count'])
         && request.resource.data.count == resource.data.count + 1
-        && request.resource.data.count <= 40;
+        && request.resource.data.count <= 200;
     }
   }
 }

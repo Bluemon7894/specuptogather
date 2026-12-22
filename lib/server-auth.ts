@@ -2,7 +2,7 @@ import "server-only";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { firebaseConfig } from "./firebase-config";
 
-export const DAILY_LIMIT = 40; // firestore.rules 의 숫자와 같아야 한다.
+export const DAILY_LIMIT = 200; // firestore.rules 의 숫자와 같아야 한다.
 const project = firebaseConfig.projectId;
 const keys = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
