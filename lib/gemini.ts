@@ -13,10 +13,13 @@ const resting = new Map<string, number>();
 const rest = (model: string) => resting.set(model, Date.now() + 180_000);
 const inOrder = () => [...MODELS].sort((a, b) => Number((resting.get(a) ?? 0) > Date.now()) - Number((resting.get(b) ?? 0) > Date.now()));
 
-type Ask = { system: string; input: string; schema?: unknown; signal?: AbortSignal };
+export type Images = string[]; // 화면에서 만든 JPEG(base64)
+type Ask = { system: string; input: string; images?: Images; schema?: unknown; signal?: AbortSignal };
 type Event = { event_type?: string; delta?: { type?: string; text?: string }; interaction?: { status?: string }; error?: { message?: string } };
 
-async function open({ system, input, schema, signal }: Ask, stream: boolean) {
+async function open({ system, input, images, schema, signal }: Ask, stream: boolean) {
+  // 여러 쪽의 사진을 읽고 옮겨 적는 일은 오래 걸려서 더 기다린다.
+  const patience = images ? PATIENCE * 5 : stream ? PATIENCE : PATIENCE * 1.5, limit = images ? PATIENCE * 10 : LIMIT;
   let status = 0, reason = "";
   const tried: string[] = [], dead = new Set<string>(), start = Date.now();
   search: for (const wait of WAITS) {
@@ -24,14 +27,15 @@ async function open({ system, input, schema, signal }: Ask, stream: boolean) {
     signal?.throwIfAborted();
     for (const model of inOrder()) {
       if (dead.has(model)) continue;
-      if (Date.now() - start > LIMIT) break search;
-      const slow = new AbortController(), timer = setTimeout(() => slow.abort(), stream ? PATIENCE : PATIENCE * 1.5);
+      if (Date.now() - start > limit) break search;
+      const slow = new AbortController(), timer = setTimeout(() => slow.abort(), patience);
       const res = await fetch(stream ? `${URL_}?alt=sse` : URL_, {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!.trim(), "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
         body: JSON.stringify({
-          model, system_instruction: system, input, store: false, stream,
-          generation_config: { thinking_level: "low", max_output_tokens: 12000 },
+          model, system_instruction: system, store: false, stream,
+          input: images ? [...images.map((data) => ({ type: "image", data, mime_type: "image/jpeg", resolution: "high" })), { type: "text", text: input }] : input,
+          generation_config: { thinking_level: "low", max_output_tokens: images ? 32000 : 12000 },
           ...(schema ? { response_format: { type: "text", mime_type: "application/json", schema } } : {}),
         }),
         signal: AbortSignal.any([slow.signal, AbortSignal.timeout(120_000), ...(signal ? [signal] : [])]),

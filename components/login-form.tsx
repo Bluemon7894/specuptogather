@@ -74,7 +74,7 @@ export function LoginForm() {
       {signup && <p className="mt-1 text-sm text-soft">8자 이상, 다른 사이트에서 쓰지 않는 비밀번호로 만들어 주세요.</p>}
       {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
       {notice && <p className="mt-4 text-met" role="status">{notice}</p>}
-      <button className="btn mt-6 w-full" disabled={busy}>{busy ? "확인하는 중" : signup ? "가입하기" : "로그인"}</button>
+      <button className="btn btn-ink mt-6 w-full" disabled={busy}>{busy ? "확인하는 중" : signup ? "가입하기" : "로그인"}</button>
       <div className="mt-3 flex flex-wrap justify-between text-[15px] text-soft">
         <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); setNotice(""); }}>{signup ? "이미 계정이 있어요" : "처음이라면 회원가입"}</button>
         {!signup && <button type="button" className="link" onClick={reset}>비밀번호를 잊었어요</button>}

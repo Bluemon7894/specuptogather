@@ -39,6 +39,12 @@ export function findCertificates(text: string, except: string[] = []) {
     .sort((a, b) => Number(!words.some((w) => a.key.startsWith(w))) - Number(!words.some((w) => b.key.startsWith(w))) || a.level - b.level || a.name.length - b.name.length)
     .map((c) => c.name);
 }
+// 글에 나오는 자격증을 찾는다. "전기공사기능사"를 "공사기능사"로 잘못 읽지 않게 긴 이름부터 지워 가며 본다.
+const LONGEST = [...CERTS].sort((a, b) => b.key.length - a.key.length);
+export function certificatesIn(text: string) {
+  let left = text.split("\n").map(plain).join("\n");
+  return LONGEST.filter((c) => { if (c.key.length < 4 || !left.includes(c.key)) return false; left = left.replaceAll(c.key, "\n"); return true; }).map((c) => c.name);
+}
 export const matchesMajor = (fields: string[], major: string) =>
   (MAJORS[major] ?? []).some((f) => fields.includes(f));
 export const label = (s: string) => s.replaceAll(".", "·");

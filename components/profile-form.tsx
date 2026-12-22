@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { useAuth } from "./auth";
 import { Picker } from "./picker";
+import { RecordPdf } from "./record-pdf";
 import { PageHead } from "./type";
 import { findCertificates, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
 import { SAMPLE_PROFILE } from "@/lib/sample-profile";
+import type { RecordRead } from "@/lib/record";
 import { emptyProfile, hasRecord, RECORD_PARTS, type Profile, type RecordPart } from "@/lib/types";
 
 // 쉼표로 여러 개를 적어도 되고, 중복은 한 번만 남긴다.
@@ -24,6 +26,17 @@ export function ProfileForm() {
 
   const setAward = (i: number, patch: Partial<Profile["awards"][number]>) =>
     set("awards", form.awards.map((e, n) => (n === i ? { ...e, ...patch } : e)));
+
+  // PDF에서 읽은 부분만 바꾸고, 이미 적은 상과 자격증은 그대로 둔 채 없는 것만 더한다.
+  const fill = ({ record, awards, certificates }: RecordRead) => {
+    setForm((f) => ({
+      ...f,
+      record: { subjects: record.subjects || f.record.subjects, activities: record.activities || f.record.activities, career: record.career || f.record.career, opinion: record.opinion || f.record.opinion },
+      awards: [...f.awards.filter((a) => a.title.trim()), ...awards.filter((a) => !f.awards.some((b) => b.title.trim() === a.title)).map((a) => ({ ...a, description: "" }))].slice(0, 15),
+      certificates: [...new Set([...f.certificates, ...certificates])].slice(0, 30),
+    }));
+    setState("idle");
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -98,7 +111,7 @@ export function ProfileForm() {
         </div>
         {form.awards.length < 15 && <button type="button" className="btn btn-line btn-sm mt-4" onClick={() => set("awards", [...form.awards, { title: "", date: "", description: "" }])}>수상 추가</button>}
       </section>
-      <RecordBox record={form.record} onChange={(v) => set("record", v)} />
+      <RecordBox form={form} onChange={(v) => set("record", v)} onFill={fill} />
       <section className="mt-24">
         <label><span className="display block text-3xl lg:text-4xl">강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
       </section>
@@ -116,18 +129,20 @@ export function ProfileForm() {
 }
 
 const RECORD_HINT: Record<RecordPart, [number, string]> = {
-  subjects: [4000, "예: 전기 설비 - 시퀀스 제어 실습에서 회로를 스스로 설계하고…"],
+  subjects: [8000, "예: 전기 설비 - 시퀀스 제어 실습에서 회로를 스스로 설계하고…"],
   activities: [3000, "예: 전기 안전 동아리에서 실습실 점검을 맡아…"],
   career: [3000, "예: 발전 설비를 견학하고 설비 보전 업무를 조사해…"],
   opinion: [2000, "예: 맡은 일을 끝까지 확인하며…"],
 };
 // 생기부는 길어서 한 번에 한 부분씩 펼친다. 채운 부분에는 글자 수가 보인다.
-function RecordBox({ record, onChange }: { record: Profile["record"]; onChange: (v: Profile["record"]) => void }) {
+function RecordBox({ form, onChange, onFill }: { form: Profile; onChange: (v: Profile["record"]) => void; onFill: (read: RecordRead) => void }) {
+  const { record } = form;
   const [part, setPart] = useState<RecordPart>("subjects"), [max, hint] = RECORD_HINT[part];
   return (
     <section className="mt-24">
       <h2 className="display text-3xl lg:text-4xl">학교생활기록부</h2>
-      <p className="mt-3 text-soft">나이스나 정부24에서 받은 생기부에서 필요한 부분만 복사해 붙여 넣으세요. AI는 칭찬이 아니라 실제로 한 일만 봐요. 이름과 학교 이름은 지워 주세요. 전화번호와 주민등록번호는 저장할 때 저절로 지워요.</p>
+      <p className="mt-3 text-soft">나이스나 정부24에서 받은 생기부 PDF를 올리거나, 필요한 부분만 붙여 넣으세요. AI는 칭찬이 아니라 실제로 한 일만 봐요. 이름과 학교 이름이 남아 있으면 지워 주세요. 전화번호와 주민등록번호는 저장할 때 저절로 지워요.</p>
+      <RecordPdf form={form} onFill={onFill} />
       <div className="mt-7 flex flex-wrap gap-2" role="group" aria-label="생기부 부분">
         {(Object.keys(RECORD_PARTS) as RecordPart[]).map((k) => <button key={k} type="button" aria-pressed={part === k} onClick={() => setPart(k)} className={`min-h-11 rounded-lg px-4 transition-colors duration-500 ${part === k ? "bg-lamp font-semibold text-ground" : "ring-1 ring-inset ring-line hover:bg-hot hover:ring-hot"}`}>{RECORD_PARTS[k]}{record[k].trim() && <span className="ml-2 text-sm font-normal">{record[k].length.toLocaleString()}자</span>}</button>)}
       </div>

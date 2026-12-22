@@ -45,7 +45,7 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
     <div>
       <h2 className="display text-3xl lg:text-4xl">내 스펙과 비교</h2>
       {loading ? <p className="mt-3 text-soft">불러오는 중이에요…</p>
-        : !user ? <><p className="mt-2 text-soft">로그인하고 스펙을 등록하면 이 공고에 무엇이 부족한지 알려드려요.</p><LoginLink className="btn mt-5 w-full">로그인하거나 가입하기</LoginLink></>
+        : !user ? <><p className="mt-2 text-soft">로그인하고 스펙을 등록하면 이 공고에 무엇이 부족한지 알려드려요.</p><LoginLink className="btn btn-ink mt-5 w-full">로그인하거나 가입하기</LoginLink></>
         : !isProfileReady(profile) ? <><p className="mt-2 text-soft">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적어 주세요.</p><Link className="btn mt-5 w-full" href="/profile">스펙 등록하기</Link></>
         : <>
           {!analysis && !busy && <p className="mt-2 text-soft">공고 조건과 저장된 스펙을 하나씩 비교해 드려요.</p>}

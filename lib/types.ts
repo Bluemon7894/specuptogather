@@ -25,7 +25,7 @@ export const ProfileSchema = z.object({
   strengths: text(1000),
   // 나중에 더한 칸이라, 이 칸 없이 저장된 스펙도 그대로 열리게 기본값을 둔다.
   awards: z.array(z.object({ title: text(100), date: text(30), description: clean(500) })).max(15).default([]),
-  record: z.object({ subjects: clean(4000), activities: clean(3000), career: clean(3000), opinion: clean(2000) }).default(emptyRecord),
+  record: z.object({ subjects: clean(8000), activities: clean(3000), career: clean(3000), opinion: clean(2000) }).default(emptyRecord),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -103,6 +103,14 @@ export const AssistSchema = z.object({ message: z.string(), points: z.array(z.st
 export type Assist = z.infer<typeof AssistSchema>;
 export const HelpSchema = z.object({ action: z.enum(["ideas", "write", "polish", "check", "ask"]), section: z.string().max(60), text: z.string().max(3000), note: z.string().max(300) });
 export type Help = z.infer<typeof HelpSchema>;
+
+// 스캔한 생기부를 AI가 읽은 결과
+export const ScanSchema = z.object({
+  isRecord: z.boolean(),
+  subjects: z.array(z.string()), activities: z.array(z.string()), career: z.array(z.string()), opinion: z.array(z.string()),
+  awards: z.array(z.object({ title: z.string(), date: z.string() })),
+  certificates: z.array(z.string()),
+});
 
 export type SavedDoc = {
   jobId: string;
