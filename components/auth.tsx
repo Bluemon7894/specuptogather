@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { slide } from "./page-flow";
 import { PageHead } from "./type";
 import { ProfileSchema, type Profile } from "@/lib/types";
 
@@ -67,7 +68,7 @@ export function useAuth() {
 // 로그인한 뒤 보던 화면으로 돌아오도록 현재 주소를 함께 넘긴다.
 export function LoginLink({ className, children }: { className: string; children: React.ReactNode }) {
   const path = usePathname();
-  return <Link className={className} href={path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(path)}`}>{children}</Link>;
+  return <Link className={className} transitionTypes={slide(path, "/login")} href={path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(path)}`}>{children}</Link>;
 }
 
 export function LoginGate({ word, title, children }: { word: string; title: string; children: React.ReactNode }) {

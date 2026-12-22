@@ -3,7 +3,7 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import type { SavedDoc } from "./types";
 
-export async function postAI(path: "analyze" | "letter", body: unknown) {
+export async function postAI(path: "analyze" | "letter" | "interview", body: unknown) {
   const token = await auth.currentUser?.getIdToken();
   const res = await fetch(`/api/${path}`, {
     method: "POST",

@@ -68,11 +68,19 @@ export const AnalysisSchema = z.object({
 });
 export type Analysis = z.infer<typeof AnalysisSchema>;
 
+export const InterviewSchema = z.object({
+  questions: z.array(z.object({ question: z.string(), why: z.string(), tip: z.string() })),
+});
+export type Interview = z.infer<typeof InterviewSchema>;
+
 export type SavedDoc = {
   jobId: string;
   jobTitle: string;
   org: string;
   analysis?: Analysis;
   letter?: string;
+  interview?: Interview;
+  end?: string;
+  applied?: boolean;
   updatedAt?: number;
 };

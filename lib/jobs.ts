@@ -89,9 +89,9 @@ const fetchDetail = unstable_cache(
   { revalidate: 600 },
 );
 
-// 고등학교 졸업(예정)자가 지원할 수 있는 공고만 남긴다.
+// 고등학교 졸업(예정)자가 신입으로 지원할 수 있는 공고만 남긴다.
 const openToHighSchool = (j: Job) =>
-  j.education.length === 0 || j.education.some((e) => /무관|고졸|중졸/.test(e));
+  j.career !== "경력" && (j.education.length === 0 || j.education.some((e) => /무관|고졸|중졸/.test(e)));
 
 const samples = (notice: string): JobsResponse => ({
   source: "sample",

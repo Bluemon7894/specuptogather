@@ -1,58 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
-import type { SavedDoc } from "@/lib/types";
+import { InterviewSchema, type Interview, type Profile, type SavedDoc } from "@/lib/types";
+import { ask } from "./ask";
 import { useAuth } from "./auth";
 import { Reading } from "./reading";
 import { PageHead, Type } from "./type";
 
 const LOAD_ERROR = "저장된 내용을 불러오지 못했어요. 새로고침해 주세요.";
 
-export function DocumentList() {
-  const { user } = useAuth();
-  const [docs, setDocs] = useState<SavedDoc[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!user) return;
-    getDocs(query(collection(db, "users", user.uid, "documents"), orderBy("updatedAt", "desc")))
-      .then((s) => setDocs(s.docs.map((d) => d.data() as SavedDoc))).catch(() => setError(LOAD_ERROR));
-  }, [user]);
-  async function remove(d: SavedDoc) {
-    if (!user || !confirm(`‘${d.jobTitle}’의 분석과 자소서를 삭제할까요? 되돌릴 수 없어요.`)) return;
-    try {
-      await deleteDoc(doc(db, "users", user.uid, "documents", d.jobId));
-      setDocs((all) => all?.filter((x) => x.jobId !== d.jobId) ?? null);
-    } catch { setError("삭제하지 못했어요. 다시 시도해 주세요."); }
-  }
-  return (
-    <>
-      <PageHead word="LETTERS" title="내 자소서" />
-      {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
-      {!docs && !error && <p className="mt-6 text-soft" role="status">불러오는 중이에요…</p>}
-      {docs?.length === 0 && <div className="rise mt-10"><p className="text-xl">아직 저장된 자소서가 없어요.</p><Link href="/jobs" className="btn mt-5">공고 고르러 가기</Link></div>}
-      <ul className="rows mt-16">
-        {docs?.map((d, i) => (
-          <li key={d.jobId} className="rise" style={{ "--i": Math.min(i, 10) + 1 } as React.CSSProperties}><div className="row flex items-center gap-6 py-7">
-            <Link href={d.letter ? `/documents/${d.jobId}` : `/jobs/${d.jobId}`} className="min-w-0 flex-1">
-              <span className="block text-[1.45rem] serif leading-snug lg:text-[2.3rem]">{d.jobTitle}</span><span className="mt-1.5 block text-soft">{d.org}</span>
-              <span className="block text-soft">{d.letter ? "자소서 작성됨" : "분석만 완료"}{d.analysis && ` · 조건 일치도 ${d.analysis.score}`}</span>
-            </Link>
-            <button className="min-h-11 px-2 text-sm text-lack" onClick={() => remove(d)}>삭제</button></div>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
 export function LetterEditor({ jobId }: { jobId: string }) {
   const { user, profile } = useAuth();
   const [saved, setSaved] = useState<SavedDoc | null | undefined>();
   const [letter, setLetter] = useState("");
-  const [tab, setTab] = useState<"letter" | "resume">("letter");
+  const [tab, setTab] = useState<"letter" | "resume" | "interview">("letter");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +33,7 @@ export function LetterEditor({ jobId }: { jobId: string }) {
   if (!saved || !profile) return <div><p className="text-2xl">{error || "먼저 공고에서 내 스펙과 비교해 주세요."}</p><Link href={`/jobs/${jobId}`} className="btn mt-5">공고로 가기</Link></div>;
 
   async function generate() {
-    if (!saved || (letter && !confirm("지금 자소서를 새 초안으로 바꿀까요?"))) return;
+    if (!saved || (letter && !(await ask("지금 자소서를 새 초안으로 바꿀까요?", "새로 쓰기", "직접 고친 내용은 사라져요.")))) return;
     const before = letter;
     setBusy(true); setError(""); setStatus("");
     try {
@@ -103,13 +67,14 @@ export function LetterEditor({ jobId }: { jobId: string }) {
     <>
       <div className="no-print">
         <Link href={`/jobs/${jobId}`} className="link">공고로 돌아가기</Link>
-        <p className="mt-3 text-soft">{saved.org}</p>
+        <p aria-hidden lang="en" className="latin mt-4 whitespace-nowrap text-[12vw] lg:text-[8.4vw]">PORTFOLIO</p>
+        <p className="mt-7 text-soft lg:mt-10">{saved.org}</p>
         <Type lines={[saved.jobTitle]} className="mt-1 text-[clamp(2rem,4.4vw,3.8rem)]" />
         <div className="rise mt-9 flex gap-2" role="group" aria-label="문서 종류">
-          {([["letter", "자소서"], ["resume", "이력서"]] as const).map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`btn btn-sm ${tab === k ? "" : "btn-line"}`}>{name}</button>)}
+          {([["letter", "자소서"], ["interview", "면접 질문"], ["resume", "이력서"]] as const).map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`btn btn-sm ${tab === k ? "" : "btn-line"}`}>{name}</button>)}
         </div>
       </div>
-      {tab === "resume" ? (
+      {tab === "interview" ? <InterviewTab saved={saved} profile={profile} letter={letter} onSaved={(interview) => setSaved({ ...saved, interview })} /> : tab === "resume" ? (
         <>
           <article className="paper print-area mt-8 p-8 lg:p-14">
             <h2 className="display text-4xl">이력서</h2>
@@ -143,6 +108,41 @@ export function LetterEditor({ jobId }: { jobId: string }) {
       )}
       {error && <p className="no-print mt-4 text-lack" role="alert">{error}</p>}
     </>
+  );
+}
+// 공고와 자소서를 읽고 만든 예상 질문. 질문을 누르면 근거와 답변 방향이 열린다.
+function InterviewTab({ saved, profile, letter, onSaved }: { saved: SavedDoc; profile: Profile; letter: string; onSaved: (i: Interview) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const now = InterviewSchema.safeParse(saved.interview);
+  async function run() {
+    setBusy(true); setError("");
+    try {
+      const interview: Interview = await (await postAI("interview", { jobId: saved.jobId, profile, letter: letter.slice(0, 8000) })).json();
+      onSaved(interview);
+      await saveDocument({ jobId: saved.jobId, jobTitle: saved.jobTitle, org: saved.org, interview }).catch(() => setError("질문은 만들었지만 계정에 저장하지 못했어요."));
+    } catch (e) { setError(e instanceof Error ? e.message : "다시 시도해 주세요."); } finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-12">
+      {busy ? <Reading>면접관이 물어볼 만한 것을 찾고 있어요.</Reading> : now.success ? (
+        <>
+          <ol className="border-b-[1.5px] border-ink">
+            {now.data.questions.map((q, i) => (
+              <li key={i} className="rise border-t-[1.5px] border-ink" style={{ "--i": i + 1 } as React.CSSProperties}>
+                <details className="ask" open={i === 0}>
+                  <summary className="flex cursor-pointer gap-5 py-6 lg:gap-9 lg:py-8"><span aria-hidden className="latin w-16 shrink-0 whitespace-nowrap text-4xl text-lamp lg:w-24 lg:text-5xl">Q{i + 1}</span><span className="serif text-[1.4rem] leading-snug lg:text-[1.9rem]">{q.question}</span></summary>
+                  <dl className="grid gap-x-8 gap-y-5 pb-8 text-[17px] leading-8 lg:grid-cols-2 lg:pl-[7.25rem]"><div><dt className="font-semibold">왜 물어볼까</dt><dd className="text-soft">{q.why}</dd></div><div><dt className="font-semibold">이렇게 답해 보세요</dt><dd className="text-soft">{q.tip}</dd></div></dl>
+                </details>
+              </li>
+            ))}
+          </ol>
+          <button className="btn btn-line mt-8" onClick={run}>질문 다시 만들기</button>
+          <p className="mt-4 text-sm text-soft">AI가 예상한 질문이라 실제 면접과 다를 수 있어요.</p>
+        </>
+      ) : <div className="rise"><p className="text-xl">{letter ? "이 공고와 내 자소서를 읽고 예상 질문 5개를 만들어 드려요." : "이 공고와 내 스펙을 읽고 예상 질문 5개를 만들어 드려요."}</p><button className="btn mt-5" onClick={run}>면접 질문 받기</button></div>}
+      {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
+    </div>
   );
 }
 // "## 제목" 줄로 나뉜 글을 항목별로 나눠 고친다. 저장할 때는 다시 한 덩어리로 합친다.

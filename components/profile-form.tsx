@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useAuth } from "./auth";
+import { Picker } from "./picker";
 import { PageHead } from "./type";
 import { CERT_SUGGESTIONS, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
+import { SAMPLE_PROFILE } from "@/lib/sample-profile";
 import { emptyProfile, type Profile } from "@/lib/types";
 
 // 쉼표로 여러 개를 적어도 되고, 중복은 한 번만 남긴다.
@@ -13,7 +15,7 @@ const mergeTags = (values: string[], text: string) =>
 export function ProfileForm() {
   const { profile, saveProfile } = useAuth();
   const [form, setForm] = useState<Profile>(profile ?? emptyProfile);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error" | "major">("idle");
   const [drafts, setDrafts] = useState({ certificates: "", skills: "" });
   useEffect(() => { if (profile) setForm(profile); }, [profile]);
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => { setForm((f) => ({ ...f, [k]: v })); setState("idle"); };
@@ -22,6 +24,11 @@ export function ProfileForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.major) {
+      setState("major");
+      const el = document.getElementById("major"); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center" });
+      return;
+    }
     setState("saving");
     try {
       // Enter를 누르지 않고 입력칸에 남겨 둔 내용도 함께 저장한다.
@@ -36,11 +43,12 @@ export function ProfileForm() {
     <form onSubmit={submit} className="lg:w-[53%]">
       <PageHead word="SPEC" title="내 스펙" />
       <p className="rise mt-5 max-w-lg text-soft" style={{ "--i": 4 } as React.CSSProperties}>AI 분석을 누르면 여기 적은 내용이 구글 제미나이로 전송돼요. 구글이 내용을 확인하거나 서비스 개선에 쓸 수 있으니 이름, 연락처, 주민등록번호는 적지 마세요.</p>
+      {!profile && <button type="button" className="btn btn-line btn-sm rise mt-6" onClick={() => { setForm(SAMPLE_PROFILE); setState("idle"); }}>가상의 예시로 채워 보기</button>}
       <section className="rise mt-14 space-y-11" style={{ "--i": 6 } as React.CSSProperties}>
-        <div className="grid gap-8 sm:grid-cols-3">
-          <Pick name="학교 유형" value={form.schoolType} onChange={(v) => set("schoolType", v)} options={["특성화고", "마이스터고", "일반고 직업반"]} />
-          <Pick name="전공 계열" value={form.major} onChange={(v) => set("major", v)} options={MAJOR_NAMES} placeholder="선택해 주세요" required />
-          <Pick name="학년" value={form.grade} onChange={(v) => set("grade", v)} options={["1학년", "2학년", "3학년", "졸업"]} />
+        <div className="relative z-20 grid gap-8 sm:grid-cols-3">
+          <Picker name="학교 유형" value={[form.schoolType]} onChange={([v]) => set("schoolType", v)} options={["특성화고", "마이스터고", "일반고 직업반"]} />
+          <Picker id="major" name="전공 계열" value={form.major ? [form.major] : []} onChange={([v]) => set("major", v)} options={MAJOR_NAMES} error={state === "major" ? "전공 계열을 골라 주세요." : undefined} />
+          <Picker name="학년" value={[form.grade]} onChange={([v]) => set("grade", v)} options={["1학년", "2학년", "3학년", "졸업"]} />
         </div>
         <fieldset>
           <legend className="label">희망 근무 지역</legend>
@@ -97,21 +105,25 @@ function SpecCount({ form }: { form: Profile }) {
     </aside>
   );
 }
-function Pick({ name, value, onChange, options, placeholder, required }: { name: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; required?: boolean }) {
-  return <label><span className="label">{name}</span><select className="field" required={required} value={value} onChange={(e) => onChange(e.target.value)}>{placeholder && <option value="" disabled>{placeholder}</option>}{options.map((o) => <option key={o}>{o}</option>)}</select></label>;
-}
-function Tags({ name, hint, values, onChange, text, setText, suggestions }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; text: string; setText: (t: string) => void; suggestions?: string[] }) {
-  const id = suggestions ? "cert-list" : undefined;
-  const add = () => {
-    onChange(mergeTags(values, text));
-    setText("");
-  };
+function Tags({ name, hint, values, onChange, text, setText, suggestions = [] }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; text: string; setText: (t: string) => void; suggestions?: string[] }) {
+  const id = useId(), [focus, setFocus] = useState(false), [at, setAt] = useState(-1);
+  const word = text.split(",").at(-1)!.trim().replace(/\s/g, "").toLowerCase();
+  const hits = focus && word ? suggestions.filter((s) => !values.includes(s) && s.replace(/\s/g, "").toLowerCase().includes(word)).slice(0, 6) : [];
+  const add = (t: string) => { onChange(mergeTags(values, t)); setText(""); setAt(-1); };
+  function keys(e: React.KeyboardEvent) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); add(hits[at] ?? text); }
+    else if (hits.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setAt((n) => (n + (e.key === "ArrowDown" ? 1 : n < 0 ? 0 : -1) + hits.length) % hits.length); }
+    else if (e.key === "Escape") setFocus(false);
+  }
   return (
     <div>
-      <label><span className="label">{name}</span>
-        <span className="flex gap-2"><input className="field" list={id} value={text} placeholder={hint} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} /></span></label>
-      {suggestions && <datalist id={id}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+      <div className="relative">
+        <label><span className="label">{name}</span>
+          <input className="field" value={text} placeholder={hint} autoComplete="off" onChange={(e) => { setText(e.target.value); setAt(-1); setFocus(true); }} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={keys}
+            {...(suggestions.length ? { role: "combobox", "aria-expanded": hits.length > 0, "aria-controls": id, "aria-autocomplete": "list" as const, "aria-activedescendant": hits[at] ? `${id}-${at}` : undefined } : {})} /></label>
+        {hits.length > 0 && <div className="sheet sheet-drop" id={id} role="listbox" aria-label={`${name} 추천`}>{hits.map((s, i) => <button key={s} id={`${id}-${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} className="option" style={{ "--i": i } as React.CSSProperties} onPointerDown={(e) => e.preventDefault()} onClick={() => add(s)}>{s}</button>)}</div>}
+      </div>
       <p className="mt-1 text-sm text-soft">입력하고 Enter를 누르면 추가돼요.</p>
       <div className="mt-2 flex flex-wrap gap-2">{values.map((v) => <button type="button" key={v} aria-label={`${v} 삭제`} onClick={() => onChange(values.filter((x) => x !== v))} className="min-h-11 rounded-lg bg-ink px-4 text-ground transition-colors duration-500 hover:bg-hot hover:text-ink">{v} <span aria-hidden>×</span></button>)}</div>
     </div>

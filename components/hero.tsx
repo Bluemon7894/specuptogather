@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { slide } from "./page-flow";
 import { enableMotion, useMotionOn } from "@/lib/motion-pref";
 
 // 배경과 글자색은 언제나 한 쌍으로 바뀐다. 따로 바꾸면 같은 색이 겹쳐 글자가 사라진다.
@@ -14,7 +15,7 @@ const HOLD = 3600;
 /* 첫 화면. 글자는 평평하지만 앞뒤가 있는 판처럼 반 바퀴씩 돌며 다음 낱말로 바뀐다.
    보이지 않는 면에 다음 글자를 미리 써 두고 돌리므로 세 낱말도 이어진다. */
 export function Hero() {
-  const on = useMotionOn(), ref = useRef<HTMLElement>(null), [turn, setTurn] = useState(0), [spins, setSpins] = useState([0, 0, 0]);
+  const on = useMotionOn(), ref = useRef<HTMLElement>(null), [turn, setTurn] = useState(0), [spins, setSpins] = useState([0, 0, 0]), [gone, setGone] = useState(false);
   const now = FACES[turn % 3], front = turn % 2 ? turn - 1 : turn, back = turn % 2 ? turn : Math.max(turn - 1, 0);
 
   useEffect(() => {
@@ -22,16 +23,16 @@ export function Hero() {
     const id = setInterval(() => { if (!document.hidden && ref.current!.getBoundingClientRect().bottom > innerHeight * 0.9) setTurn((n) => n + 1); }, HOLD);
     return () => clearInterval(id);
   }, [on]);
-  useEffect(() => { window.dispatchEvent(new Event("scroll")); }, [turn]); // 메뉴 글자색을 다시 맞춘다
+  useEffect(() => { window.dispatchEvent(new Event("scroll")); }, [turn, gone]); // 메뉴 글자색을 다시 맞춘다
   useEffect(() => {
     if (!on) return;
-    const el = ref.current!, lean = () => { const b = el.getBoundingClientRect(); if (b.bottom > 0) el.style.setProperty("--lean", String(Math.min(1, Math.max(0, -b.top / b.height)))); };
+    const el = ref.current!, lean = () => { const b = el.getBoundingClientRect(); const v = Math.min(1, Math.max(0, -b.top / b.height)); if (b.bottom > 0) el.style.setProperty("--lean", String(v)); setGone(v > 0.3); };
     lean(); window.addEventListener("scroll", lean, { passive: true });
     return () => window.removeEventListener("scroll", lean);
   }, [on]);
 
   return (
-    <section ref={ref} data-ink={now.text} className="relative flex h-svh min-h-[36rem] flex-col overflow-hidden pb-9 pt-20 transition-colors duration-700 ease-glide lg:pb-12" style={{ background: now.bg, color: now.text }}>
+    <section ref={ref} data-ink={gone ? "#161a24" : now.text} data-bar="transparent" className="relative flex h-svh min-h-[36rem] flex-col overflow-hidden pb-9 pt-20 transition-colors duration-700 ease-glide lg:pb-12" style={{ background: now.bg, color: now.text }}>
       <div aria-hidden className="board select-none">
         {[0, 1, 2].map((i) => (
           <span key={i} className="tile" onPointerEnter={(e) => { if (on && e.pointerType === "mouse") setSpins((all) => all.map((n, k) => (k === i ? n + (e.movementX < 0 ? -1 : 1) : n))); }}>
@@ -45,11 +46,12 @@ export function Hero() {
       <div className="wrap flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <h1 className="text-[1.6rem] font-bold leading-[1.32] tracking-[-0.035em] lg:text-[2.6rem] lg:leading-[1.28]"><span className="sr-only">스펙업투게더, </span>직업계고 취업 준비,<br />공고 찾기부터 자소서까지</h1>
         <div className="flex flex-wrap gap-3">
-          <Link href="/profile" className={`btn ${turn % 3 ? "" : "btn-white"}`}>시작하기</Link>
-          <Link href="/jobs" className="btn btn-clear">채용 공고 보기</Link>
+          <Link href="/profile" transitionTypes={slide("/", "/profile")} className={`btn ${turn % 3 ? "" : "btn-white"}`}>시작하기</Link>
+          <Link href="/jobs" transitionTypes={slide("/", "/jobs")} className="btn btn-clear">채용 공고 보기</Link>
           {!on && <button className="btn btn-clear" onClick={enableMotion}>움직임 켜기</button>}
         </div>
       </div>
+      <div aria-hidden className="hero-fade" />
     </section>
   );
 }
@@ -57,12 +59,14 @@ export function Hero() {
 // 마지막 장면. 다시 도는 글자로 끝을 맺는다.
 export function Closing() {
   return (
+    <>
+    <div aria-hidden data-ink="#161a24" data-bar="transparent" className="relative z-10 h-[70svh] bg-linear-to-b from-ground to-lamp" />
     <section data-ink="#ffffff" className="relative z-10 flex min-h-svh flex-col justify-between gap-16 bg-lamp pb-8 pt-28 text-white">
       <div className="wrap">
         <p aria-hidden lang="en" className="latin text-[20vw] !leading-[.86] lg:text-[16.5vw]"><Rolling text="YOUR" /><br /><Rolling text="TURN" /></p>
         <div className="mt-10 flex flex-wrap items-end justify-between gap-8 lg:mt-14">
           <h2 className="display text-[2.2rem] !leading-[1.2] lg:text-[3.6rem]">이제 내 차례예요</h2>
-          <Link href="/profile" className="btn btn-white">내 스펙 등록하기</Link>
+          <Link href="/profile" transitionTypes={slide("/", "/profile")} className="btn btn-white">내 스펙 등록하기</Link>
         </div>
       </div>
       <footer className="wrap flex flex-col gap-4 text-[15px] lg:flex-row lg:items-end lg:justify-between">
@@ -70,6 +74,7 @@ export function Closing() {
         <nav aria-label="바닥 메뉴" className="flex gap-7"><Link className="link" href="/jobs">공고</Link><Link className="link" href="/profile">내 스펙</Link><Link className="link" href="/documents">자소서</Link></nav>
       </footer>
     </section>
+    </>
   );
 }
 

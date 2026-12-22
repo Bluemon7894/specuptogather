@@ -5,6 +5,7 @@ import { getJob } from "@/lib/jobs";
 import { prettyDate } from "@/lib/catalog";
 import { dueText } from "@/lib/due";
 import { Type } from "@/components/type";
+import { KeepButton } from "@/components/keep";
 import { AnalysisPanel } from "@/components/analysis-panel";
 
 export const metadata = { title: "공고 상세" };
@@ -29,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <p className="rise text-lg lg:text-xl">{job.org}</p>
             <ViewTransition name={`job-${job.id}`} share="title" default="none"><h1 className="display mt-2 text-[clamp(2rem,4.6vw,4.6rem)]">{job.title}</h1></ViewTransition>
           </div>
-          <a href="#compare" className="btn rise justify-self-start" style={{ "--i": 6 } as React.CSSProperties}>내 스펙과 비교</a>
+          <div className="rise flex flex-wrap gap-3" style={{ "--i": 6 } as React.CSSProperties}><a href="#compare" className="btn">내 스펙과 비교</a><KeepButton job={{ id: job.id, title: job.title, org: job.org, end: job.end }} /></div>
         </div>
       </header>
       <div className="wrap grid items-start gap-x-20 gap-y-20 pb-40 pt-10 lg:grid-cols-[1fr_30rem] lg:pt-20">
@@ -40,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {sections.map(([k, v]) => <section key={k} className="mt-16"><h2 className="display text-3xl lg:text-4xl">{k}</h2><p className="mt-5 max-w-2xl whitespace-pre-line text-[17px] leading-8 text-ink/90">{v}</p></section>)}
           <div className="mt-16 flex flex-wrap items-center gap-6">{job.url && <a className="btn btn-line" href={job.url} target="_blank" rel="noreferrer">잡알리오에서 원문 보기</a>}<Link href="/jobs" className="link">공고 목록으로</Link></div>
         </article>
-        <aside id="compare" className="scroll-mt-28 lg:sticky lg:top-28"><AnalysisPanel job={{ id: job.id, title: job.title, org: job.org }} /></aside>
+        <aside id="compare" className="scroll-mt-28 lg:sticky lg:top-28"><AnalysisPanel job={{ id: job.id, title: job.title, org: job.org, end: job.end }} /></aside>
       </div>
     </>
   );

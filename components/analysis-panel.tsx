@@ -11,7 +11,7 @@ import { Reading } from "./reading";
 
 const COLOR = { "충족": "text-lamp", "일부 충족": "text-part", "확인 필요": "text-part", "부족": "text-lack" } as const;
 
-export function AnalysisPanel({ job }: { job: { id: string; title: string; org: string } }) {
+export function AnalysisPanel({ job }: { job: { id: string; title: string; org: string; end: string } }) {
   const { user, profile, loading } = useAuth();
   const router = useRouter();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -34,7 +34,7 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
     try {
       const result: Analysis = await (await postAI("analyze", { jobId: job.id, profile })).json();
       setAnalysis(result);
-      await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, analysis: result })
+      await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, end: job.end, analysis: result })
         .catch(() => setError("분석은 끝났지만 계정에 저장하지 못했어요."));
     } catch (e) {
       setError(e instanceof Error ? e.message : "다시 시도해 주세요.");

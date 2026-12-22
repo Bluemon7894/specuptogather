@@ -1,47 +1,91 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMotionValueEvent, useScroll } from "motion/react";
-import { Rolling } from "./hero";
+import { slide } from "./page-flow";
 import { useMotionOn } from "@/lib/motion-pref";
 
-/* 스크롤 소개. 화면이 한 장씩 겹쳐 올라오고, 멈춰 있는 동안에는 그 기능의 움직임 하나만 보여 준다. */
+/* 스크롤 소개. 화면은 제자리에 멈춰 있고, 장면마다 다른 모양의 그라데이션이 번지며 다음 색으로 넘어간다.
+   멈춰 있는 동안 배경은 단색이고, 그 기능의 움직임 하나만 보여 준다. */
 const JOBS = [
   ["D-1", "차량 정비 분야 고졸 제한경쟁", "기계"], ["D-4", "정보시스템 운영 채용형 인턴", "정보통신"], ["D-9", "전기 설비 분야 고졸 신입직원", "전기·전자"],
   ["D-12", "승강기 안전 점검원", "전기·전자"], ["D-15", "일반사무 신입직원", "경영·사무"], ["D-18", "배전 설비 운영 체험형 인턴", "전기·전자"],
 ];
 const CHECKS = [["전기기능사", "충족"], ["설비 실습 경험", "충족"], ["교대근무 가능", "확인 필요"], ["승강기기능사 우대", "부족"]];
-const LETTER = "현장실습에서 배전반 점검을 맡아 작은 이상도 기록하는 습관을 들였습니다. 그 꼼꼼함으로 매일 이용하는 설비를 안전하게 지키고 싶습니다. ";
-const BLANK = "[지원 기관에서 하고 싶은 일을 적어 주세요]";
+const LETTER = "현장실습에서 배전반 점검을 맡아 작은 이상도 기록하는 습관을 들였습니다. 그 꼼꼼함으로 매일 이용하는 설비를 안전하게 지키고 싶습니다.";
+const WIDER = [["충북까지", 5], ["정보통신 분야까지", 4], ["인턴까지", 2]] as const;
+const ASKS = ["점검표를 직접 만든 이유가 무엇인가요?", "차단기 온도가 오르는 것을 어떻게 알아챘나요?", "교대근무를 한다면 무엇부터 준비하겠어요?"];
+const DUE: Record<number, string> = { 4: "공고 확인", 9: "자소서 초안", 13: "면접 연습", 16: "마감" };
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
-function Scene({ word, tone, ink, title, body, link, steps, children }: { word: string; tone: string; ink: string; title: string[]; body: string; link: [string, string]; steps: number; children: (p: number) => React.ReactNode }) {
-  const ref = useRef<HTMLElement>(null), on = useMotionOn(), [p, setP] = useState(0);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  // 앞 장면이 걷힌 뒤부터 다음 장면이 덮기 전까지를 0~1로 쓴다.
-  useMotionValueEvent(scrollYProgress, "change", (v) => setP(Math.round(clamp((v - 0.05) / 0.36) * steps) / steps));
+type Item = { word: string; tone: string; ink: string; steps: number; title: string[]; body: string; link: [string, string]; view: (p: number) => React.ReactNode };
+
+/* t가 0에서 1로 가는 동안 a색 위로 b색이 번진다. 다섯 전환의 모양이 모두 다르다. */
+const mix = (t: number, from: number, to: number) => (from + (to - from) * t).toFixed(2);
+const SWEEPS: ((a: string, b: string, t: number) => string)[] = [
+  // 조건을 넓히듯 아래에서 차오른다
+  (a, b, t) => `linear-gradient(to top, ${b} ${mix(t, -70, 100)}%, ${a} ${mix(t, 0, 170)}%)`,
+  // 점수가 나올 자리에서 원으로 퍼진다
+  (a, b, t) => `radial-gradient(circle at 62% 58%, ${b} ${mix(t, -60, 100)}%, ${a} ${mix(t, 0, 160)}%)`,
+  // 글을 쓰듯 왼쪽에서 오른쪽으로 지나간다
+  (a, b, t) => `linear-gradient(105deg, ${b} ${mix(t, -60, 100)}%, ${a} ${mix(t, 0, 160)}%)`,
+  // 가장자리부터 어두워지며 가운데로 모인다
+  (a, b, t) => `radial-gradient(ellipse at 50% 50%, ${a} ${mix(t, 100, -70)}%, ${b} ${mix(t, 170, 0)}%)`,
+  // 달력 일곱 칸이 차례로 열린다
+  (a, b, t) => Array.from({ length: 7 }, (_, i) => { const k = clamp(t * 1.9 - i * 0.15); return `linear-gradient(to bottom, ${b} ${mix(k, -80, 100)}%, ${a} ${mix(k, 0, 180)}%) ${(i / 6) * 100}% 0 / 14.4% 100% no-repeat`; }).join(", "),
+];
+
+// 메뉴 글자색을 바꾸는 때. 위쪽부터 물드는 장면은 일찍, 아래쪽부터 물드는 장면은 늦게 바꾼다.
+const INK_AT = [0.7, 0.5, 0.5, 0.3, 0.5];
+const HOLD = 0.62; // 한 장면에 쓰는 스크롤 중 멈춰서 보여 주는 비율
+
+export function Features() {
+  const on = useMotionOn(), box = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(0), [p, setP] = useState(0), [base, setBase] = useState(0);
+  const { scrollYProgress } = useScroll({ target: box, offset: ["start start", "end end"] });
+  useMotionValueEvent(scrollYProgress, "change", (v) => {
+    const at = Math.min(SCENES.length - 0.001, v * (SCENES.length - 1 + HOLD)), i = Math.floor(at), local = at - i, t = clamp((local - HOLD) / (1 - HOLD));
+    const a = SCENES[i], b = SCENES[i + 1];
+    stage.current!.style.background = b && t > 0 ? SWEEPS[i](a.tone, b.tone, t) : a.tone;
+    if (b && t > 0) stage.current!.style.backgroundColor = t < 0.5 ? a.tone : b.tone;
+    setShown(!b || t < 0.22 ? i : t > 0.66 ? i + 1 : -1);
+    setBase(b && t >= INK_AT[i] ? i + 1 : i);
+    setP(local < HOLD ? Math.round(clamp((local - 0.06) / (HOLD - 0.18)) * a.steps) / a.steps : t > 0.66 ? 0 : 1);
+  });
+  useEffect(() => { window.dispatchEvent(new Event("scroll")); }, [base]); // 메뉴 글자색을 장면에 맞춘다
+
+  if (!on) return <div>{SCENES.map((s) => <div key={s.word} data-ink={s.ink} style={{ background: s.tone, color: s.ink }} className="scene-box wrap min-h-svh"><Content s={s} p={1} /></div>)}</div>;
   return (
-    <section ref={ref} className={on ? "relative -mt-[100svh] h-[290svh] first:mt-0" : "relative"}>
-      <div data-ink={ink} style={{ background: tone, color: ink }} className={`wrap flex flex-col gap-y-6 overflow-hidden pb-8 pt-20 lg:justify-between lg:pb-14 lg:pt-28 ${on ? "sticky top-0 h-svh" : "min-h-svh"}`}>
-        <p aria-hidden lang="en" className="latin whitespace-nowrap text-[17vw] lg:text-[min(15.5vw,30svh)]"><Rolling text={word} /></p>
-        <div className="grid gap-x-[7vw] gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end">
-          <div>
-            <h2 className="display text-[1.9rem] !leading-[1.22] lg:text-[clamp(2.4rem,3.7vw,4rem)]">{title.map((l) => <span key={l} className="block">{l}</span>)}</h2>
-            <p className="mt-3 max-w-[25rem] text-pretty text-[17px] lg:mt-6 lg:text-xl lg:leading-relaxed">{body}</p>
-            <Link href={link[0]} className="link mt-1 font-semibold underline decoration-2 underline-offset-8 lg:mt-4 lg:text-lg">{link[1]}</Link>
-          </div>
-          <div className="min-w-0 lg:flex lg:min-h-[44svh] lg:flex-col lg:justify-end">{children(on ? p : 1)}</div>
-        </div>
+    <div ref={box} className="relative" style={{ height: `${SCENES.length * 210}svh` }}>
+      <div ref={stage} data-ink={SCENES[base].ink} style={{ background: SCENES[0].tone }} className="sticky top-0 h-svh overflow-hidden">
+        {SCENES.map((s, i) => <div key={s.word} inert={shown !== i} data-in={shown === i ? "1" : "0"} style={{ color: s.ink }} className={`scene scene-box scene-${s.word.toLowerCase()} wrap absolute inset-0`}><Content s={s} p={i === shown ? p : i < base || (i === base && shown === -1) ? 1 : 0} /></div>)}
       </div>
-    </section>
+    </div>
   );
 }
 
-export function Features() {
+function Content({ s, p }: { s: Item; p: number }) {
   return (
-    <div>
-      <Scene word="FIND" tone="#f5f6f8" ink="#161a24" steps={2} title={["내 전공 공고만", "골라 봐요"]} body="고졸로 지원할 수 있는 공공기관 공고를 모으고, 전공과 지역에 맞는 것만 남겨 드려요." link={["/jobs", "채용 공고 보기"]}>
-        {(p) => (
+    <>
+      <p aria-hidden lang="en" className="word latin whitespace-nowrap text-[17vw] lg:text-[min(15.5vw,30svh)]">{[...s.word].map((c, i) => <span key={i} style={{ "--i": i } as React.CSSProperties}>{c}</span>)}</p>
+      <div className="grid gap-x-[7vw] gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end">
+        <div>
+          <h2 className="display text-[1.9rem] !leading-[1.22] lg:text-[clamp(2.4rem,3.7vw,4rem)]">{s.title.map((l, i) => <span key={l} className="line block" style={{ "--i": i } as React.CSSProperties}>{l}</span>)}</h2>
+          <div className="line" style={{ "--i": 2 } as React.CSSProperties}>
+            <p className="mt-3 max-w-[25rem] text-pretty text-[17px] lg:mt-6 lg:text-xl lg:leading-relaxed">{s.body}</p>
+            <Link href={s.link[0]} transitionTypes={slide("/", s.link[0])} className="link mt-1 font-semibold underline decoration-2 underline-offset-8 lg:mt-4 lg:text-lg">{s.link[1]}</Link>
+          </div>
+        </div>
+        <div className="line min-w-0 lg:flex lg:min-h-[44svh] lg:flex-col lg:justify-end" style={{ "--i": 3 } as React.CSSProperties}>{s.view(p)}</div>
+      </div>
+    </>
+  );
+}
+
+const SCENES: Item[] = [
+  {
+    word: "FIND", tone: "#f5f6f8", ink: "#161a24", steps: 2, title: ["내 전공 공고만", "골라 봐요"], body: "고졸로 지원할 수 있는 공공기관 공고를 모으고, 전공과 지역에 맞는 것만 남겨 드려요.", link: ["/jobs", "채용 공고 보기"],
+    view: (p) => (
           <div aria-hidden>
             <p className="flex items-baseline justify-between border-b-2 border-ink pb-3 text-[17px] lg:text-xl"><span>전공 <b className="ml-3">{p ? "전기·전자" : "전체"}</b></span><span className="tabular-nums">{p ? 3 : JOBS.length}건</span></p>
             {JOBS.map(([d, t, f]) => (
@@ -50,22 +94,45 @@ export function Features() {
               </div>
             ))}
           </div>
-        )}
-      </Scene>
-      <Scene word="MATCH" tone="#1f45c9" ink="#ffffff" steps={72} title={["무엇이 부족한지", "바로 보여요"]} body="자격증과 실습 경험을 공고 조건과 하나씩 비교해요. 부족한 조건과 준비할 일을 알려드려요." link={["/profile", "내 스펙 등록하기"]}>
-        {(p) => (
+        ),
+  },
+  {
+    word: "MORE", tone: "#bfd4ff", ink: "#161a24", steps: 3, title: ["조건 하나만 넓혀도", "기회가 늘어나요"], body: "지역이나 분야를 하나 더하면 공고가 몇 건 늘어나는지 실제 공고로 세어 보여 드려요.", link: ["/jobs", "내 조건 넓혀 보기"],
+    view: (p) => {
+          const n = Math.round(p * 3);
+          return (
+            <div aria-hidden>
+              <p className="display text-[6.5rem] !leading-[.95] tabular-nums text-lamp lg:text-[min(13vw,25svh)]">{3 + WIDER.slice(0, n).reduce((sum, w) => sum + w[1], 0)}<span className="font-sans text-xl font-semibold tracking-normal text-ink lg:text-2xl"> 건</span></p>
+              <ul className="mt-3 lg:mt-6">{WIDER.map(([k, v], i) => <li key={k} className={`flex items-baseline justify-between border-t border-ink/40 py-2.5 text-[17px] transition-opacity duration-500 lg:py-3 lg:text-xl ${i < n ? "" : "opacity-30"}`}><span>{k}</span><b className="serif text-3xl text-lamp lg:text-4xl">+{v}</b></li>)}</ul>
+            </div>
+          );
+        },
+  },
+  {
+    word: "MATCH", tone: "#1f45c9", ink: "#ffffff", steps: 72, title: ["무엇이 부족한지", "바로 보여요"], body: "자격증과 실습 경험을 공고 조건과 하나씩 비교해요. 부족한 조건과 준비할 일을 알려드려요.", link: ["/profile", "내 스펙 등록하기"],
+    view: (p) => (
           <div aria-hidden>
             <p className="display text-[6.5rem] !leading-[.95] tabular-nums lg:text-[min(13vw,25svh)]">{Math.round(p * 72)}<span className="font-sans text-xl font-semibold tracking-normal lg:text-2xl"> 점 일치</span></p>
             <ul className="mt-3 lg:mt-6">{CHECKS.map(([k, v], i) => <li key={k} className={`flex justify-between border-t border-white/45 py-2.5 text-[17px] transition-opacity duration-500 lg:py-3 lg:text-xl ${p > (i + 0.5) / 4.6 ? "" : "opacity-0"}`}><span>{k}</span><b>{v}</b></li>)}</ul>
           </div>
-        )}
-      </Scene>
-      <Scene word="WRITE" tone="#ffd54a" ink="#161a24" steps={LETTER.length} title={["내 경험이", "첫 문장이 돼요"]} body="적어 둔 경험만으로 자소서 초안을 써요. 없는 이야기는 지어내지 않고 빈칸으로 남겨 둬요." link={["/documents", "자소서 써 보기"]}>
-        {(p) => {
+        ),
+  },
+  {
+    word: "WRITE", tone: "#ffd54a", ink: "#161a24", steps: LETTER.length, title: ["내 경험이", "첫 문장이 돼요"], body: "적어 둔 경험만으로 자소서 초안을 써요. 항목마다 글자 수를 보면서 바로 고칠 수 있어요.", link: ["/documents", "자소서 써 보기"],
+    view: (p) => {
           const n = Math.round(p * LETTER.length);
-          return <p aria-hidden className="serif text-[1.45rem] !leading-[1.75] lg:text-[min(2.7vw,2.6rem)]">{LETTER.slice(0, n)}<span className="opacity-0">{LETTER.slice(n)}</span><span className={`text-lamp underline decoration-2 underline-offset-8 transition-opacity duration-500 ${p === 1 ? "" : "opacity-0"}`}>{BLANK}</span></p>;
-        }}
-      </Scene>
-    </div>
-  );
-}
+          return <p aria-hidden className="serif text-[1.45rem] !leading-[1.75] lg:text-[min(2.7vw,2.6rem)]">{LETTER.slice(0, n)}<span className="opacity-0">{LETTER.slice(n)}</span></p>;
+        },
+  },
+  {
+    word: "ASK", tone: "#161a24", ink: "#ffffff", steps: 3, title: ["면접에서 나올 질문을", "미리 받아 봐요"], body: "공고와 내 자소서를 함께 읽고 물어볼 만한 것을 골라요. 왜 묻는지와 답할 방향도 알려드려요.", link: ["/documents", "면접 질문 받기"],
+    view: (p) => <ol aria-hidden>{ASKS.map((q, i) => <li key={q} className={`flex gap-5 border-t border-white/40 py-5 transition-[opacity,translate] duration-700 ease-glide lg:gap-8 lg:py-7 ${Math.round(p * 3) > i ? "" : "translate-y-6 opacity-0"}`}><span className="latin w-12 shrink-0 whitespace-nowrap text-3xl text-[#ffd54a] lg:w-20 lg:text-5xl">Q{i + 1}</span><span className="serif text-[1.3rem] leading-snug lg:text-[1.9rem]">{q}</span></li>)}</ol>,
+  },
+  {
+    word: "PLAN", tone: "#bfd4ff", ink: "#161a24", steps: 16, title: ["마감일을", "놓치지 않아요"], body: "담은 공고가 달력에 표시되고, 다음에 할 일을 하나씩 알려드려요. 휴대폰 달력에도 넣을 수 있어요.", link: ["/documents", "내 달력 보기"],
+    view: (p) => {
+          const now = Math.round(p * 16);
+          return <div aria-hidden className="grid grid-cols-7 border-l border-t border-ink/30">{Array.from({ length: 21 }, (_, i) => { const on = DUE[i] && i <= now; return <span key={i} className={`flex h-[4.3rem] flex-col justify-between border-b border-r border-ink/30 p-1.5 transition-colors duration-500 lg:h-[min(8.2rem,14svh)] lg:p-3 ${on ? (i === 16 ? "bg-lamp text-white" : "bg-white") : ""}`}><span className={`serif text-xl leading-none transition-opacity duration-500 lg:text-3xl ${i <= now ? "" : "opacity-35"}`}>{i + 1}</span><span className={`text-[11px] font-semibold leading-tight transition-opacity duration-500 lg:text-base ${on ? "" : "opacity-0"}`}>{DUE[i]}</span></span>; })}</div>;
+        },
+  },
+];

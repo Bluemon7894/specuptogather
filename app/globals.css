@@ -62,7 +62,7 @@
 .rolling span { display: inline-block; transition: transform 1.2s var(--ease-glide) calc(var(--i) * 70ms); }
 .rolling[data-in="0"] span { transform: rotateY(-88deg); }
 .board { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; font: 700 min(31vw, 62svh)/1 var(--font-letter); perspective: 3.2em; perspective-origin: 50% 40%; opacity: calc(1 - var(--lean, 0) * 2.4); }
-.tile { width: .96em; height: 1.04em; transform-style: preserve-3d; transform: translateY(calc(var(--lean, 0) * -.25em)) rotateX(calc(var(--lean, 0) * 62deg)); }
+.tile { width: .96em; height: 1.04em; transform-style: preserve-3d; transform: translateY(calc(var(--lean, 0) * -.25em)) rotateX(calc(var(--lean, 0) * 38deg)); }
 .slab { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateY(calc(var(--turn) * 180deg + var(--spin) * 360deg)); transition: transform 1.5s cubic-bezier(.3, 1.25, .4, 1) calc(var(--i) * 110ms); animation: stand 1.5s var(--ease-glide) calc(var(--i) * 130ms + 100ms) backwards; }
 .slab > span { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; transition: color .6s; }
 .slab > .back { transform: rotateY(180deg); }
@@ -104,7 +104,7 @@
 ::view-transition-old(.title), ::view-transition-new(.title) { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; animation-duration: .45s; }
 
 html[data-motion="off"] :is(.rise, .type .ch, .slab) { animation: none; }
-html[data-motion="off"]::view-transition-group(*), html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-transition-new(*) { animation: none; }
+html[data-motion="off"]::view-transition-group(*), html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-transition-new(*) { animation: none !important; }
 html[data-motion="off"]::view-transition-old(*) { display: none; }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion="on"]) :is(.rise, .type .ch, .slab) { animation: none; } }
 @media print {
@@ -118,3 +118,89 @@ html[data-motion="off"]::view-transition-old(*) { display: none; }
 .wave span { font-weight: 250; animation: wave 1.6s ease-in-out calc(var(--i) * 55ms) infinite; white-space: pre-wrap; }
 html[data-motion="off"] :is(.wave span, .turn, .rows .day span) { animation: none; }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion="on"]) :is(.wave span, .turn, .rows .day span) { animation: none; } }
+
+/* 넓혀 보기, 면접 질문 */
+.wider .display { transition: transform .5s var(--ease-glide); }
+@media (hover: hover) { .wider:hover .display { transform: translateX(.15em); } }
+.ask summary { list-style: none; }
+.ask summary::-webkit-details-marker { display: none; }
+.ask:not([open]) summary:hover .serif { color: var(--color-lamp); }
+
+/* 노란 화면과 자소서 화면에서는 파란색 대신 먹색을 강조색으로 쓴다 */
+.tone-sun { --color-lamp: var(--color-ink); --color-hot: #fff; }
+.tone-sun .btn:not(.btn-line):hover { background: #fff; color: var(--color-ink); }
+.calm .btn:not(.btn-line) { background: var(--color-ink); }
+.calm .btn:not(.btn-line):not(:disabled):hover { background: var(--color-lamp); }
+
+/* 선택 창과 확인 창 */
+.pick:hover, .pick[aria-expanded="true"] { box-shadow: 0 2.5px 0 var(--color-ink); }
+.sheet { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; min-width: 100%; width: max-content; max-width: min(26rem, 88vw); max-height: min(27rem, 62svh); overflow-y: auto; overscroll-behavior: contain; padding: 10px; border-radius: 10px; background: #fff; color: var(--color-ink); box-shadow: 0 0 0 1.5px var(--color-ink); animation: unfold .45s var(--ease-glide); }
+.option { min-height: 46px; padding: 6px 14px; border-radius: 7px; text-align: left; font-size: 17px; font-weight: 500; white-space: nowrap; transition: background .25s, color .25s; animation: option .5s var(--ease-glide) calc(var(--i) * 18ms) backwards; }
+.option:hover, .option:focus-visible { background: #dfe8ff; outline: none; }
+.option[aria-selected="true"] { background: var(--color-ink); color: #fff; }
+.option[aria-selected="true"]:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-ink); }
+@keyframes unfold { from { clip-path: inset(-2px -2px 100% -2px round 10px); } to { clip-path: inset(-2px -2px -2px -2px round 10px); } }
+@keyframes option { from { opacity: 0; transform: translateY(10px); } }
+@media (max-width: 1023px) {
+  .sheet:not(.sheet-drop) { position: fixed; z-index: 60; inset: auto 0 0; width: auto; max-width: none; max-height: 76svh; padding: 18px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; box-shadow: none; animation: sheet .5s var(--ease-glide); }
+  .sheet-back { position: fixed; z-index: 55; inset: 0; background: rgb(22 26 36 / .55); animation: fade .3s; }
+}
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+.ask-box { margin: auto; width: min(34rem, calc(100vw - 32px)); border: 0; border-radius: 14px; background: #fff; color: var(--color-ink); animation: option .5s var(--ease-glide); }
+.ask-box::backdrop { background: rgb(22 26 36 / .6); animation: fade .3s; }
+.ask-box .btn:not(.btn-line) { background: var(--color-ink); }
+html[data-motion="off"] :is(.sheet, .option, .sheet-back, .ask-box) { animation: none; }
+
+/* 첫 화면이 밀려 올라갈 때 아래에서 다음 장면의 색이 번진다 */
+.hero-fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #f5f6f8 calc(var(--lean, 0) * 260% - 60%), rgb(245 246 248 / 0) calc(var(--lean, 0) * 260%)); }
+
+/* 스크롤 소개 장면. 영어 낱말은 뜻에 맞게 저마다 다르게 나타난다 */
+.scene-box { display: flex; flex-direction: column; row-gap: 1.5rem; padding-top: 5rem; padding-bottom: 2rem; }
+@media (min-width: 1024px) { .scene-box { justify-content: space-between; padding-top: 7rem; padding-bottom: 3.5rem; } }
+.scene .word { perspective: 4em; }
+.scene .word span { display: inline-block; transition: transform 1s var(--ease-glide), opacity .7s, filter .9s, clip-path 1s var(--ease-glide), font-stretch 1.1s var(--ease-glide), letter-spacing 1.1s var(--ease-glide); transition-delay: calc(var(--i) * 70ms); }
+.scene .line { transition: opacity .7s, transform .9s var(--ease-glide); transition-delay: calc(var(--i) * 80ms + 120ms); }
+.scene[data-in="0"] .word span { opacity: 0; }
+.scene[data-in="0"] :is(.word span, .line) { transition-duration: .4s; transition-delay: 0s; }
+.scene[data-in="0"] .line { opacity: 0; transform: translateY(1.4rem); }
+/* FIND: 흐린 글자에 초점이 맞는다 */
+.scene-find[data-in="0"] .word span { filter: blur(.16em); transform: scale(1.18); }
+/* MORE: 좁은 글자가 옆으로 넓어진다 */
+.scene-more[data-in="0"] .word span { font-stretch: 62%; letter-spacing: -.06em; }
+/* MATCH: 위아래에서 와서 맞물린다 */
+.scene-match[data-in="0"] .word span { transform: translateY(-.8em); }
+.scene-match[data-in="0"] .word span:nth-child(even) { transform: translateY(.8em); }
+/* WRITE: 왼쪽부터 써 내려간다 */
+.scene-write .word span { clip-path: inset(-10% -10% -10% -10%); transition-delay: calc(var(--i) * 150ms); }
+.scene-write[data-in="0"] .word span { opacity: 1; clip-path: inset(-10% 110% -10% -10%); transform: skewX(-14deg); transition-delay: 0s; }
+/* ASK: 되묻듯 옆으로 돌아본다 */
+.scene-ask .word span { transition-delay: calc(var(--i) * 130ms); }
+.scene-ask[data-in="0"] .word span { transform: rotateY(-120deg); transition-delay: 0s; }
+/* PLAN: 달력을 넘기듯 위에서 접혀 내려온다 */
+.scene-plan .word span { transform-origin: 50% 0; }
+.scene-plan[data-in="0"] .word span { transform: rotateX(-95deg); }
+
+/* 메뉴 이동: 화면 전체가 옆으로 움직인다. --d 는 방향(1 앞으로, -1 뒤로) */
+::view-transition-old(.prev), ::view-transition-new(.prev) { --d: -1; }
+::view-transition-group(.jobs-in), ::view-transition-group(.profile-in), ::view-transition-group(.documents-in), ::view-transition-group(.login-in) { z-index: 1; }
+@keyframes push-in { from { transform: translateX(calc(var(--d, 1) * 100vw)); } }
+@keyframes push-out { to { transform: translateX(calc(var(--d, 1) * -100vw)); } }
+::view-transition-new(.jobs-in) { animation: push-in .85s cubic-bezier(.7, 0, .15, 1) both; }
+::view-transition-old(.jobs-out) { animation: push-out .85s cubic-bezier(.7, 0, .15, 1) both; }
+@keyframes cover-next { from { transform: translateX(45vw); clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); } 60% { clip-path: polygon(24vw 0, 100% 0, 100% 100%, 0 100%); } to { transform: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes cover-prev { from { transform: translateX(-45vw); clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } 60% { clip-path: polygon(0 0, 76vw 0, 100% 100%, 0 100%); } to { transform: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes give-way { to { transform: translateX(calc(var(--d, 1) * -22vw)); } }
+::view-transition-new(.profile-in) { animation: cover-next .95s cubic-bezier(.6, 0, .1, 1) both; }
+::view-transition-new(.profile-in.prev) { animation-name: cover-prev; }
+::view-transition-old(.profile-out) { animation: give-way .95s cubic-bezier(.6, 0, .1, 1) both; }
+@keyframes leaf-in { from { transform: perspective(140vw) translateX(calc(var(--d, 1) * 100vw)) rotateY(calc(var(--d, 1) * 38deg)); } to { transform: perspective(140vw) translateX(0) rotateY(0); } }
+@keyframes leaf-out { from { transform: perspective(140vw) translateX(0) rotateY(0); } to { transform: perspective(140vw) translateX(calc(var(--d, 1) * -100vw)) rotateY(calc(var(--d, 1) * -38deg)); } }
+::view-transition-new(.documents-in) { animation: leaf-in 1s cubic-bezier(.65, 0, .15, 1) both; transform-origin: 0 50svh; }
+::view-transition-old(.documents-out) { animation: leaf-out 1s cubic-bezier(.65, 0, .15, 1) both; transform-origin: 100% 50svh; }
+::view-transition-new(.documents-in.prev) { transform-origin: 100% 50svh; }
+::view-transition-old(.documents-out.prev) { transform-origin: 0 50svh; }
+@keyframes slip-in { from { opacity: 0; transform: translateX(calc(var(--d, 1) * 28vw)); } }
+@keyframes slip-out { to { opacity: 0; transform: translateX(calc(var(--d, 1) * -28vw)); } }
+::view-transition-new(.login-in) { animation: slip-in .7s var(--ease-glide) .1s both; }
+::view-transition-old(.login-out) { animation: slip-out .5s cubic-bezier(.5, 0, .75, 0) both; }

@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Hahmlet } from "next/font/google";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import { AskHost } from "@/components/ask";
 import { AuthProvider } from "@/components/auth";
 import { Header } from "@/components/header";
 import { Smooth } from "@/components/smooth";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Header />
           <PageFlow>{children}</PageFlow>
+          <AskHost />
         </AuthProvider>
       </body>
     </html>

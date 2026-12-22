@@ -65,7 +65,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="grid w-full items-end gap-x-20 gap-y-10 lg:grid-cols-[1fr_24rem]">
-      <PageHead key={mode} size="lg:text-[10vw]" word={signup ? "SIGN UP" : "LOG IN"} title={signup ? "회원가입" : "로그인"} />
+      <PageHead key={mode} size="text-[14.4vw] lg:text-[10vw]" word={signup ? "SIGN UP" : "LOG IN"} title={signup ? "회원가입" : "로그인"} />
       <div className="rise">
       <label className="mt-7 block"><span className="label">이메일</span>
         <input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
