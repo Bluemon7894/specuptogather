@@ -78,7 +78,7 @@ export function LoginGate({ word, title, children }: { word: string; title: stri
   return (
     <div>
       <PageHead word={word} title={title} />
-      <p className="rise mt-7 text-lg text-soft">로그인하면 스펙과 자소서를 당신의 계정에 안전하게 보관해 드려요.</p>
+      <p className="rise mt-7 text-lg text-soft">로그인하면 스펙과 자소서를 계정에 안전하게 보관해 드려요.</p>
       <LoginLink className="btn rise mt-7">로그인하거나 가입하기</LoginLink>
     </div>
   );

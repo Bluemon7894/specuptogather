@@ -40,12 +40,12 @@ export function Picks() {
 
   return (
     <>
-      <PageHead word="PICK" title="당신에게 맞는 공고" />
+      <PageHead word="PICK" title="스펙에 맞는 공고" />
       {!isProfileReady(profile) ? (
         <div className="rise mt-10"><p className="text-xl">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적으면 추천해 드려요.</p><Link href="/profile" className="btn mt-5">스펙 등록하기</Link></div>
-      ) : busy ? <div className="mt-14"><Reading>접수 중인 공고를 당신의 스펙과 견줘 보고 있어요.</Reading></div> : (
+      ) : busy ? <div className="mt-14"><Reading>스펙업 AI 엔진이 공고를 등록한 스펙과 견줘 보고 있어요.</Reading></div> : (
         <div className="rise mt-10 flex flex-wrap items-end justify-between gap-6" style={{ "--i": 5 } as React.CSSProperties}>
-          <p className="max-w-3xl text-xl leading-relaxed lg:text-2xl">{picks && (list.length > 0 || !picks.picks.length) ? picks.summary : picks && data ? "추천했던 공고가 모두 마감됐어요. 새로 추천받아 보세요." : <>지금 접수 중인 {data ? `${data.jobs.length.toLocaleString()}건` : "공고"} 가운데 {profile.major} 전공과 당신의 경험에 맞는 곳을 이유와 함께 골라 드려요.</>}</p>
+          <p className="max-w-3xl text-xl leading-relaxed lg:text-2xl">{picks && (list.length > 0 || !picks.picks.length) ? picks.summary : picks && data ? "추천했던 공고가 모두 마감됐어요. 새로 추천받아 보세요." : <>지금 접수 중인 {data ? `${data.jobs.length.toLocaleString()}건` : "공고"} 가운데 {profile.major} 전공과 적어 둔 경험에 맞는 곳을 이유와 함께 골라 드려요.</>}</p>
           <button className={`btn shrink-0 ${picks ? "btn-line" : ""}`} onClick={run}>{picks ? "다시 추천받기" : "추천받기"}</button>
         </div>
       )}
@@ -66,7 +66,7 @@ export function Picks() {
             </li>
           ))}
         </ol>
-        <p className="mt-6 text-sm text-soft">AI가 공고 내용과 저장한 스펙을 보고 고른 참고 추천이에요. 합격 가능성을 뜻하지 않아요.</p>
+        <p className="mt-6 text-sm text-soft">스펙업 AI 엔진이 공고 내용과 저장한 스펙을 보고 고른 참고 추천이에요. 합격 가능성을 뜻하지 않아요.</p>
       </>}
       {!busy && !!picks?.first?.length && (list.length > 0 || !picks.picks.length) && (
         <section className="rise mt-16 lg:mt-24" style={{ "--i": 6 } as React.CSSProperties}>

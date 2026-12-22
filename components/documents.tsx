@@ -129,7 +129,7 @@ export function LetterEditor({ jobId }: { jobId: string }) {
           ) : (
             <>
               <div className="no-print rise mt-12 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
-                <p className="max-w-xl text-lg leading-relaxed lg:text-xl">{busy ? "AI가 네 항목의 초안을 쓰고 있어요. 다 쓰면 바로 고칠 수 있어요." : <>직접 쓰는 곳이에요. 막히면 항목 아래에서 AI에게 물어보거나, 원하는 만큼만 맡기세요.</>}</p>
+                <p className="max-w-xl text-lg leading-relaxed lg:text-xl">{busy ? "스펙업 AI 엔진이 네 항목의 초안을 쓰고 있어요. 다 쓰면 바로 고칠 수 있어요." : <>직접 쓰는 곳이에요. 막히면 항목 아래에서 AI에게 물어보거나, 원하는 만큼만 맡기세요.</>}</p>
                 {busy && <button className="btn btn-sm btn-line" onClick={() => { skip.current = true; }}>바로 다 보기</button>}
                 {!busy && <div className="flex flex-wrap gap-2">
                   {hasBody(letter) && <button className="btn btn-sm btn-line" onClick={clear}>비우고 직접 쓰기</button>}
@@ -197,9 +197,9 @@ function InterviewTab({ saved, profile, letter, onSaved }: { saved: SavedDoc; pr
             ))}
           </ol>
           <button className="btn btn-line mt-8" onClick={run}>질문 다시 만들기</button>
-          <p className="mt-4 text-sm text-soft">AI가 예상한 질문이라 실제 면접과 다를 수 있어요.</p>
+          <p className="mt-4 text-sm text-soft">스펙업 AI 엔진이 예상한 질문이라 실제 면접과 다를 수 있어요.</p>
         </>
-      ) : <div className="rise"><p className="text-xl">{letter ? "이 공고와 당신의 자소서를 읽고 예상 질문 5개를 만들어 드려요." : "이 공고와 당신의 스펙을 읽고 예상 질문 5개를 만들어 드려요."}</p><button className="btn mt-5" onClick={run}>면접 질문 받기</button></div>}
+      ) : <div className="rise"><p className="text-xl">{letter ? "이 공고와 자소서를 함께 읽고 예상 질문 5개를 만들어 드려요." : "이 공고와 등록한 스펙을 읽고 예상 질문 5개를 만들어 드려요."}</p><button className="btn mt-5" onClick={run}>면접 질문 받기</button></div>}
       {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
     </div>
   );

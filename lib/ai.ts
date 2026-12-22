@@ -19,7 +19,7 @@ const RULES = `당신은 직업계고(특성화고·마이스터고) 학생의 �
 - 공고에 없는 조건을 있다고 하지 마세요. 공고만으로 알 수 없으면 확인이 필요하다고 하세요.
 - 냉정하게 평가하세요. 듣기 좋은 말은 취업에 도움이 되지 않습니다. 부족하면 무엇이 왜 부족한지 먼저 말하고, 근거 없는 칭찬과 "좋은 기회예요", "충분해요" 같은 격려는 쓰지 마세요. 사람을 깎아내리지는 말고 사실만 말하세요.
 - 고등학생이 바로 이해할 쉬운 한국어로 쓰세요.
-- 결과는 학생 본인이 바로 읽습니다. 설명과 조언에서는 "학생", "본인", "지원자" 대신 "당신"이라고 부르고, "~해요", "~이에요" 말투로 쓰세요. "~습니다"로 끝내지 마세요. 회사에 내는 자기소개서 글만 "저"를 주어로 "~습니다"로 쓰세요.
+- 결과는 학생 본인이 바로 읽습니다. 설명과 조언에서는 "학생", "본인", "지원자"라고 부르지 마세요. 부르는 말은 되도록 빼고, 없으면 뜻이 흐려질 때만 "당신"을 한 번 쓰세요. "~해요", "~이에요" 말투로 쓰세요. "~습니다"로 끝내지 마세요. 회사에 내는 자기소개서 글만 "저"를 주어로 "~습니다"로 쓰세요.
 - 공고가 요구하지 않은 자격증을 "필수"라고 하지 마세요. 있으면 유리한 것과 꼭 필요한 것을 구분하세요.`;
 
 const Body = z.object({
@@ -71,8 +71,9 @@ const analysisPrompt = (job: JobDetail, profile: Profile) => `${context(job, pro
   60~79: 필수 조건을 채우고 직무 자격증과 경험이 있지만 우대 조건이 모자람
   40~59: 자격증이나 경험 중 하나가 약함
   39 이하: 필수 조건을 못 채우거나 직무 자격증이 없음
-- relatedCertificates: <profile>의 certificates 중 이 직무에 직접 쓰이는 것만 적힌 그대로. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 넣지 마세요. 없으면 빈 배열.
+- relatedCertificates: <profile>의 certificates 중 이 직무에 직접 쓰이는 것만 적힌 그대로. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 넣지 말고, 다른 분야의 자격증(전기 공고에 제빵기능사 등)도 넣지 마세요. 없으면 빈 배열.
 - relatedExperiences: <profile>의 experiences 중 이 직무와 직접 이어지는 것의 title을 적힌 그대로. 없으면 빈 배열.
+- certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
 - summary: 두 문장 이내. 첫 문장은 지금 지원하면 가장 걸리는 약점, 둘째 문장은 그래도 내세울 수 있는 점. 내세울 것이 없으면 없다고 쓰세요. 공고 이름은 되풀이하지 마세요.
 - strengths: 이 공고에서 실제로 통할 강점 0~3개. 억지로 채우지 마세요.
 - actions: 부족한 점을 채울 구체적 행동 2~4개. when은 "이번 주", "1개월", "3개월"처럼 짧게. 시험 날짜는 지어내지 마세요.`;
@@ -120,13 +121,13 @@ async function structured<T extends z.ZodType>(schema: T, input: string): Promis
   return res.parsed_output;
 }
 
-const RawAnalysis = AnalysisSchema.omit({ verdict: true, limits: true }).extend({ relatedCertificates: z.array(z.string()), relatedExperiences: z.array(z.string()) });
+const RawAnalysis = AnalysisSchema.omit({ verdict: true, limits: true }).extend({ relatedCertificates: z.array(z.string()), relatedExperiences: z.array(z.string()), certificateAsked: z.boolean() });
 const RawPicks = z.object({
   summary: z.string(),
-  picks: z.array(z.object({ jobId: z.string(), must: z.enum(["충족", "확인 필요", "부족"]), certificate: z.string(), reason: z.string(), gap: z.string(), check: z.string() })),
+  picks: z.array(z.object({ jobId: z.string(), must: z.enum(["충족", "확인 필요", "부족"]), certificate: z.string(), certificateAsked: z.boolean(), experience: z.string(), reason: z.string(), gap: z.string(), check: z.string() })),
   first: z.array(z.object({ title: z.string(), detail: z.string() })),
 });
-export const analyze = async (job: JobDetail, profile: Profile) => judge(await structured(RawAnalysis, analysisPrompt(job, profile)), profile);
+export const analyze = async (job: JobDetail, profile: Profile) => judge(await structured(RawAnalysis, analysisPrompt(job, profile)), profile, job);
 export const interview = (job: JobDetail, profile: Profile, letter = "") => structured(InterviewSchema, interviewPrompt(job, profile, letter));
 
 // 전공, 지역, 고용 형태로 후보를 좁힌 뒤 공고 원문까지 읽혀서 고르게 한다. 목록에 없는 공고는 추천할 수 없다.
@@ -152,13 +153,15 @@ export async function pick(profile: Profile): Promise<Pick> {
 - 직무에 쓰이는 자격증과 경험이 있는지를 가장 크게 보고, 그다음 희망 지역, 고용 안정성, 남은 준비 기간을 보세요. 전공이 같다는 것만으로 고르지 마세요.
 - jobId: 위 목록에 있는 값 그대로.
 - must: 공고의 필수 조건을 학생이 채우는지. 프로필로 알 수 없는 필수 조건이 하나라도 있으면 "확인 필요".
-- certificate: 학생의 certificates 중 이 직무에 직접 쓰이는 것 하나를 적힌 그대로. 없으면 빈 문자열. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 안 됩니다.
+- certificate: 학생의 certificates 중 이 직무에 직접 쓰이는 것 하나를 적힌 그대로. 없으면 빈 문자열. 컴퓨터활용능력, 한국사, 운전면허 같은 일반 자격은 사무직이 아니면 안 됩니다. 다른 분야의 자격증도 넣지 마세요.
+- certificateAsked: 공고의 필수, 우대, 가점 조건 어디에든 이 직무의 자격증이 나오면 true, 전혀 없으면 false.
+- experience: 학생의 experiences 중 이 직무와 직접 이어지는 것 하나의 title을 적힌 그대로. 없으면 빈 문자열.
 - reason: 학생이 적은 자격증이나 경험을 하나 이상 짚어 한두 문장. "합격할 수 있다"거나 "유리하다"고 말하지 마세요.
 - gap: 이 공고에서 다른 지원자에게 밀릴 수 있는 점을 한 문장으로 분명하게.
 - check: 지원 전에 공고 원문에서 확인할 것 한 문장.
 - first: 위 공고들에 지원하려면 먼저 준비할 것 2~3개. title은 자격증 이름처럼 짧게, detail은 왜 필요한지 위 공고를 근거로 한 문장. 이미 가진 것은 빼고, 시험 날짜는 지어내지 마세요.
 - summary: 지금 학생의 상태를 냉정하게 두 문장 이내로. 회사 이름과 추천 개수는 쓰지 마세요.`);
-  const picks = choose(found.picks, short, profile), first = found.first.slice(0, 3);
+  const picks = choose(found.picks, details, profile), first = found.first.slice(0, 3);
   if (picks.length) return { summary: found.summary, picks, first };
   // 하나도 남지 않으면 이유를 기준대로 말한다. AI가 쓴 요약은 권하는 말일 수 있어 쓰지 않는다.
   return {

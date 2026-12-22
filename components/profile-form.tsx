@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { useAuth } from "./auth";
 import { Picker } from "./picker";
 import { PageHead } from "./type";
-import { CERT_SUGGESTIONS, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
+import { findCertificates, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
 import { SAMPLE_PROFILE } from "@/lib/sample-profile";
 import { emptyProfile, type Profile } from "@/lib/types";
 
@@ -41,8 +41,8 @@ export function ProfileForm() {
   return (
     <>
     <form onSubmit={submit} className="lg:w-[53%]">
-      <PageHead word="SPEC" title="당신의 스펙을 알려 주세요" />
-      <p className="rise mt-5 max-w-lg text-soft" style={{ "--i": 4 } as React.CSSProperties}>AI 분석을 누르면 여기 적은 내용이 구글 제미나이로 전송돼요. 구글이 내용을 확인하거나 서비스 개선에 쓸 수 있으니 이름, 연락처, 주민등록번호는 적지 마세요.</p>
+      <PageHead word="SPEC" title="스펙을 알려 주세요" />
+      <p className="rise mt-5 max-w-lg text-soft" style={{ "--i": 4 } as React.CSSProperties}>AI 분석을 누르면 여기 적은 내용이 외부 AI 서비스로 전송돼요. 그곳에서 내용을 확인하거나 서비스 개선에 쓸 수 있으니 이름, 연락처, 주민등록번호는 적지 마세요.</p>
       {!profile && <button type="button" className="btn btn-line btn-sm rise mt-6" onClick={() => { setForm(SAMPLE_PROFILE); setState("idle"); }}>가상의 예시로 채워 보기</button>}
       <section className="rise mt-14 space-y-11" style={{ "--i": 6 } as React.CSSProperties}>
         <div className="relative z-20 grid gap-8 sm:grid-cols-3">
@@ -58,7 +58,7 @@ export function ProfileForm() {
                 className={`min-h-11 rounded-lg px-4 transition-colors duration-500 ${on ? "bg-lamp font-semibold text-ground" : "ring-1 ring-inset ring-line hover:bg-hot hover:ring-hot"}`}>{r}</button>); })}
           </div>
         </fieldset>
-        <Tags name="자격증" hint="예: 전기기능사" values={form.certificates} onChange={(v) => set("certificates", v)} text={drafts.certificates} setText={(t) => { setDrafts((d) => ({ ...d, certificates: t })); setState("idle"); }} suggestions={CERT_SUGGESTIONS} />
+        <Tags name="자격증" hint="예: 전기기능사" values={form.certificates} onChange={(v) => set("certificates", v)} text={drafts.certificates} setText={(t) => { setDrafts((d) => ({ ...d, certificates: t })); setState("idle"); }} find={findCertificates} />
         <Tags name="다룰 수 있는 기술·장비" hint="예: AutoCAD, 납땜, Python" values={form.skills} onChange={(v) => set("skills", v)} text={drafts.skills} setText={(t) => { setDrafts((d) => ({ ...d, skills: t })); setState("idle"); }} />
       </section>
       <section className="mt-24">
@@ -79,7 +79,7 @@ export function ProfileForm() {
         {form.experiences.length < 10 && <button type="button" className="btn btn-line btn-sm mt-4" onClick={() => set("experiences", [...form.experiences, { title: "", period: "", description: "" }])}>경험 추가</button>}
       </section>
       <section className="mt-24">
-        <label><span className="display block text-3xl lg:text-4xl">당신의 강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
+        <label><span className="display block text-3xl lg:text-4xl">강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
       </section>
       <div className="save-bar sticky bottom-0 z-10 mt-14 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink bg-(--page) py-4">
         <button className="btn" disabled={state === "saving"}>{state === "saving" ? "저장하는 중" : "스펙 저장하기"}</button>
@@ -105,15 +105,15 @@ function SpecCount({ form }: { form: Profile }) {
     </aside>
   );
 }
-function Tags({ name, hint, values, onChange, text, setText, suggestions = [] }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; text: string; setText: (t: string) => void; suggestions?: string[] }) {
+function Tags({ name, hint, values, onChange, text, setText, find }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; text: string; setText: (t: string) => void; find?: (text: string, except: string[]) => string[] }) {
   const id = useId(), [focus, setFocus] = useState(false), [at, setAt] = useState(-1);
-  const word = text.split(",").at(-1)!.trim().replace(/\s/g, "").toLowerCase();
-  const hits = focus && word ? suggestions.filter((s) => !values.includes(s) && s.replace(/\s/g, "").toLowerCase().includes(word)).slice(0, 6) : [];
+  const word = text.split(",").at(-1)!.trim();
+  const hits = focus && word && find ? find(word, values).slice(0, 30) : [];
   const add = (t: string) => { onChange(mergeTags(values, t)); setText(""); setAt(-1); };
   function keys(e: React.KeyboardEvent) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") { e.preventDefault(); add(hits[at] ?? text); }
-    else if (hits.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setAt((n) => (n + (e.key === "ArrowDown" ? 1 : n < 0 ? 0 : -1) + hits.length) % hits.length); }
+    else if (hits.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); { const next = (at + (e.key === "ArrowDown" ? 1 : at < 0 ? 0 : -1) + hits.length) % hits.length; setAt(next); document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: "nearest" }); } }
     else if (e.key === "Escape") setFocus(false);
   }
   return (
@@ -121,7 +121,7 @@ function Tags({ name, hint, values, onChange, text, setText, suggestions = [] }:
       <div className="relative">
         <label><span className="label">{name}</span>
           <input className="field" value={text} placeholder={hint} autoComplete="off" onChange={(e) => { setText(e.target.value); setAt(-1); setFocus(true); }} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={keys}
-            {...(suggestions.length ? { role: "combobox", "aria-expanded": hits.length > 0, "aria-controls": id, "aria-autocomplete": "list" as const, "aria-activedescendant": hits[at] ? `${id}-${at}` : undefined } : {})} /></label>
+            {...(find ? { role: "combobox", "aria-expanded": hits.length > 0, "aria-controls": id, "aria-autocomplete": "list" as const, "aria-activedescendant": hits[at] ? `${id}-${at}` : undefined } : {})} /></label>
         {hits.length > 0 && <div className="sheet sheet-drop" id={id} role="listbox" aria-label={`${name} 추천`}>{hits.map((s, i) => <button key={s} id={`${id}-${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} className="option" style={{ "--i": i } as React.CSSProperties} onPointerDown={(e) => e.preventDefault()} onClick={() => add(s)}>{s}</button>)}</div>}
       </div>
       <p className="mt-1 text-sm text-soft">입력하고 Enter를 누르면 추가돼요.</p>

@@ -116,7 +116,7 @@ export function JobsBoard() {
 
   return (
     <div className="wrap clip relative z-0 pb-36 pt-24 lg:pt-32">
-      <PageHead word="JOBS" title="당신이 지원할 수 있는 공공기관 공고" />
+      <PageHead word="JOBS" title="지금 지원할 수 있는 공공기관 공고" />
       <div className="rise relative z-20 mt-12 grid grid-cols-3 gap-x-6 gap-y-6 lg:mt-20 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-x-12" style={{ "--i": 6 } as React.CSSProperties}>
         <label className="col-span-3 lg:col-span-1"><span className="label">검색</span><input className="field" type="search" placeholder="기관명이나 공고 제목" value={filter.q} onChange={(e) => set({ q: e.target.value })} /></label>
         <Picker name="전공" multi all="전체" value={filter.majors} onChange={(v) => set({ majors: v })} options={MAJOR_NAMES} />
@@ -137,13 +137,13 @@ export function JobsBoard() {
             {wider.length > 0 && (
               <div className="lg:max-w-[46rem] lg:justify-self-end">
                 <h2 className="text-lg font-semibold">조건을 하나만 넓히면</h2>
-                <ul className="mt-3 border-t-[1.5px] border-ink">
+                <ul className="mt-3 grid grid-cols-[auto_1fr_auto] gap-x-5 border-t-[1.5px] border-ink lg:gap-x-8">
                   {wider.map((w) => (
-                    <li key={w.name} className="border-b border-line">
-                      <button className="wider flex w-full items-baseline gap-5 py-2.5 text-left lg:gap-8" onClick={() => set(w.change)}>
-                        <span className="display w-20 shrink-0 text-4xl tabular-nums text-lamp lg:w-28 lg:text-5xl">+{w.plus}</span>
-                        <span className="flex-1 text-lg font-semibold lg:min-w-64 lg:text-xl">{w.name}</span>
-                        <span className="text-soft">넓혀 보기</span>
+                    <li key={w.name} className="col-span-full grid grid-cols-subgrid border-b border-line">
+                      <button className="wider col-span-full grid grid-cols-subgrid items-baseline py-2.5 text-left" onClick={() => set(w.change)}>
+                        <span className="display whitespace-nowrap text-4xl tabular-nums text-lamp lg:text-5xl">+{w.plus}</span>
+                        <span className="text-lg font-semibold lg:text-xl xl:min-w-64">{w.name}</span>
+                        <span className="whitespace-nowrap text-soft">넓혀 보기</span>
                       </button>
                     </li>
                   ))}

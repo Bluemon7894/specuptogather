@@ -42,7 +42,7 @@ async function open({ system, input, schema, signal }: Ask, stream: boolean) {
       if (!res) { status = 504; reason = ""; tried.push(`${model} slow`); dead.add(model); console.error("gemini", model, "slow"); continue; }
       status = res.status; reason = (await res.text()).slice(0, 600);
       console.error("gemini", model, status, reason.replace(/\s+/g, " ").slice(0, 300));
-      if (/API_KEY_INVALID|API key/i.test(reason) || status === 401 || status === 403) throw new HttpError(503, "제미나이 키가 올바르지 않아요. GEMINI_API_KEY를 확인해 주세요.");
+      if (/API_KEY_INVALID|API key/i.test(reason) || status === 401 || status === 403) throw new HttpError(503, "AI 키가 올바르지 않아요. GEMINI_API_KEY를 확인해 주세요.");
       tried.push(`${model} ${status}`);
       // 없는 모델이거나 무료 사용량이 끝난 모델은 이번 요청에서 다시 부르지 않는다. 요청이 잘못된 것이면 바로 멈춘다.
       if (status === 404 || status === 429) dead.add(model);
@@ -53,7 +53,7 @@ async function open({ system, input, schema, signal }: Ask, stream: boolean) {
   const detail = `${tried.join(", ")} | ${(reason.match(/"message"\s*:\s*"([^"]{0,300})/)?.[1] ?? "").replace(/[\w.-]{24,}/g, "***")}`;
   throw tried.length > 0 && tried.every((t) => t.endsWith(" 429"))
     ? new HttpError(429, "지금 AI 무료 사용량이 가득 찼어요. 1분쯤 뒤에 다시 시도해 주세요.", detail)
-    : new HttpError(502, status >= 500 ? "지금 구글 AI를 쓰는 사람이 몰렸어요. 1분쯤 뒤에 다시 눌러 주세요." : "AI 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.", detail);
+    : new HttpError(502, status >= 500 ? "지금 AI 엔진을 쓰는 사람이 몰렸어요. 1분쯤 뒤에 다시 눌러 주세요." : "AI 엔진이 응답하지 않아요. 잠시 후 다시 시도해 주세요.", detail);
 }
 
 export async function askGemini(ask: Ask): Promise<string> {
@@ -115,5 +115,5 @@ export async function streamGemini(ask: Omit<Ask, "schema" | "signal">): Promise
       cancel() { stop.abort(); },
     });
   }
-  throw new HttpError(502, "지금 구글 AI를 쓰는 사람이 몰렸어요. 1분쯤 뒤에 다시 눌러 주세요.");
+  throw new HttpError(502, "지금 AI 엔진을 쓰는 사람이 몰렸어요. 1분쯤 뒤에 다시 눌러 주세요.");
 }

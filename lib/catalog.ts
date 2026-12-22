@@ -1,3 +1,5 @@
+import { CERTIFICATES } from "./certificates";
+
 // 전공 계열 → 공공기관 채용 API의 NCS 직무 분류명
 export const MAJORS: Record<string, string[]> = {
   "기계·금형": ["기계", "재료"],
@@ -18,15 +20,25 @@ export const REGIONS = [
   "서울", "경기", "인천", "강원", "대전", "세종", "충북", "충남", "광주",
   "전북", "전남", "대구", "경북", "부산", "울산", "경남", "제주",
 ];
-export const CERT_SUGGESTIONS = [
-  "전기기능사", "전자기기기능사", "승강기기능사", "정보처리기능사", "정보기기운용기능사", "컴퓨터활용능력 1급",
-  "컴퓨터활용능력 2급", "워드프로세서", "네트워크관리사 2급", "리눅스마스터 2급", "SQLD", "컴퓨터응용선반기능사",
-  "컴퓨터응용밀링기능사", "전산응용기계제도기능사", "용접기능사", "금형기능사", "자동차정비기능사", "지게차운전기능사",
-  "위험물기능사", "화학분석기능사", "가스기능사", "에너지관리기능사", "공조냉동기계기능사", "산업안전산업기사",
-  "전산응용건축제도기능사", "측량기능사", "건축도장기능사", "전산회계 1급", "전산회계 2급", "전산회계운용사 3급",
-  "ERP정보관리사 2급", "컴퓨터그래픽스기능사", "웹디자인개발기능사", "한식조리기능사", "제과기능사", "제빵기능사",
-  "미용사(일반)", "간호조무사", "식품가공기능사", "조경기능사", "종자기능사", "한국사능력검정시험",
-];
+const plain = (s: string) => s.replace(/[\s()·.]/g, "").toLowerCase();
+const FIELDS = new Map(CERTIFICATES.flatMap(([fields, names]) => names.split(",").map((n) => [plain(n), fields ? fields.split("|") : []] as const)));
+// 목록에 있는 자격증이면 쓰이는 분야를, 모르는 자격증이면 undefined를 돌려준다. 급수는 달라도 같은 자격증으로 본다.
+export const certificateFields = (name: string) => {
+  const key = plain(name), bare = key.replace(/(특|\d)급$/, "");
+  return FIELDS.get(key) ?? FIELDS.get(bare) ?? [...FIELDS].find(([k]) => k.replace(/(특|\d)급$/, "") === bare)?.[1];
+};
+// 줄여 부르는 이름으로도 찾는다.
+const SHORT: Record<string, string> = { 컴활: "컴퓨터활용능력", 정처기: "정보처리", 한능검: "한국사능력검정", 전산응용캐드: "전산응용", 캐드: "cad|캐드", 운전면허증: "운전면허", 토익스: "토익스피킹" };
+const LEVELS = [/기능사/, /산업기사/, /급|기사$/, /./];
+const CERTS = CERTIFICATES.flatMap(([, names]) => names.split(",")).map((name) => ({ name, key: plain(name), level: LEVELS.findIndex((l) => l.test(name)) }));
+// 친 글자로 시작하는 것, 그다음 기능사, 산업기사 순서로 보여 준다.
+export function findCertificates(text: string, except: string[] = []) {
+  const word = plain(text), words = (SHORT[word] ?? word).split("|");
+  if (!word) return [];
+  return CERTS.filter((c) => words.some((w) => c.key.includes(w)) && !except.includes(c.name))
+    .sort((a, b) => Number(!words.some((w) => a.key.startsWith(w))) - Number(!words.some((w) => b.key.startsWith(w))) || a.level - b.level || a.name.length - b.name.length)
+    .map((c) => c.name);
+}
 export const matchesMajor = (fields: string[], major: string) =>
   (MAJORS[major] ?? []).some((f) => fields.includes(f));
 export const label = (s: string) => s.replaceAll(".", "·");

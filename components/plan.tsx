@@ -48,10 +48,10 @@ export function Plan() {
 
   return (
     <>
-      <PageHead word="PORTFOLIO" title="당신의 자소서와 마감일" />
+      <PageHead word="PORTFOLIO" title="자소서와 마감일" />
       {error && <p className="mt-6 text-lack" role="alert">{error}</p>}
       {!docs && !error && <p className="mt-10 text-soft" role="status">불러오는 중이에요…</p>}
-      {docs?.length === 0 && <div className="rise mt-10"><p className="text-xl">아직 담은 공고가 없어요. 지원할 회사를 고르면 AI와 함께 자소서를 쓸 수 있어요.</p><div className="mt-5 flex flex-wrap gap-3"><Link href="/pick" transitionTypes={["pick-prev"]} className="btn">추천받아 고르기</Link><Link href="/jobs" transitionTypes={["jobs-prev"]} className="btn btn-line">공고에서 고르기</Link></div></div>}
+      {docs?.length === 0 && <div className="rise mt-10"><p className="text-xl">아직 담은 공고가 없어요. 지원할 회사를 고르면 스펙업 AI 엔진과 함께 자소서를 쓸 수 있어요.</p><div className="mt-5 flex flex-wrap gap-3"><Link href="/pick" transitionTypes={["pick-prev"]} className="btn">추천받아 고르기</Link><Link href="/jobs" transitionTypes={["jobs-prev"]} className="btn btn-line">공고에서 고르기</Link></div></div>}
       {list.length > 0 && <>
         <Calendar list={list} onDownload={download} />
         <h2 className="display mt-24 text-3xl lg:mt-36 lg:text-5xl">담아 둔 공고 {list.length}건</h2>

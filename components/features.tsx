@@ -88,7 +88,7 @@ function Content({ s, p }: { s: Item; p: number }) {
 
 const SCENES: Item[] = [
   {
-    word: "FIND", tone: "#f5f6f8", ink: "#161a24", steps: 2, title: ["당신의 전공에 맞는", "공고만 모아 드려요"], body: "공공기관 공고는 많지만, 고졸로 지원할 수 있는 곳은 일일이 찾아야 해요. 전공과 지역만 고르면 지원할 수 있는 공고만 남겨 드려요.", link: ["/jobs", "공고 찾아보기"],
+    word: "FIND", tone: "#f5f6f8", ink: "#161a24", steps: 2, title: ["전공에 맞는 공고만", "골라서 모아 드려요"], body: "공공기관 공고는 많지만, 고졸로 지원할 수 있는 곳은 일일이 찾아야 해요. 전공과 지역만 고르면 지원할 수 있는 공고만 남겨 드려요.", link: ["/jobs", "공고 찾아보기"],
     view: (p) => (
           <div aria-hidden>
             <p className="flex items-baseline justify-between border-b-2 border-ink pb-3 text-[17px] lg:text-xl"><span>전공 <b className="ml-3">{p ? "전기·전자" : "전체"}</b></span><span className="tabular-nums">{p ? 3 : JOBS.length}건</span></p>
@@ -101,7 +101,7 @@ const SCENES: Item[] = [
         ),
   },
   {
-    word: "PICK", tone: "#ffd54a", ink: "#161a24", steps: 3, title: ["어디에 지원할지", "막막하다면"], body: "당신의 자격증과 경험을 접수 중인 공고와 맞춰 보고, 지원하기 좋은 곳을 이유와 함께 추천해 드려요.", link: ["/pick", "추천받아 보기"],
+    word: "PICK", tone: "#ffd54a", ink: "#161a24", steps: 3, title: ["어디에 지원할지", "막막하다면"], body: "스펙업 AI 엔진이 공고 원문까지 읽고 자격증과 경험을 맞춰 봐요. 지원할 만한 곳만 이유와 함께 추천해 드려요.", link: ["/pick", "추천받아 보기"],
     view: (p) => <ol aria-hidden>{PICKS.map(([n, t, why], i) => <li key={n} className={`flex items-center gap-5 border-t border-ink/50 py-4 transition-[opacity,translate] duration-700 ease-glide lg:gap-9 lg:py-6 ${Math.round(p * 3) > i ? "" : "translate-x-10 opacity-0"}`}><span className="latin w-10 shrink-0 text-5xl lg:w-20 lg:text-7xl">{n}</span><span><span className="serif block text-[1.35rem] leading-snug lg:text-[1.9rem]">{t}</span><span className="block lg:text-lg">{why}</span></span></li>)}</ol>,
   },
   {
@@ -117,7 +117,7 @@ const SCENES: Item[] = [
         },
   },
   {
-    word: "MATCH", tone: "#1f45c9", ink: "#ffffff", steps: 72, title: ["당신에게 부족한 것을", "먼저 알려 드려요"], body: "당신의 스펙을 공고 조건과 하나씩 비교해, 이미 갖춘 것과 지금부터 준비할 일을 정리해 드려요.", link: ["/profile", "스펙 등록하기"],
+    word: "MATCH", tone: "#1f45c9", ink: "#ffffff", steps: 72, title: ["지금 부족한 것을", "먼저 알려 드려요"], body: "자체 평가 엔진이 자격증 790여 종과 공고 조건을 하나씩 대조해요. 듣기 좋은 말 대신, 갖춘 것과 모자란 것을 그대로 알려 드려요.", link: ["/profile", "스펙 등록하기"],
     view: (p) => (
           <div aria-hidden>
             <p className="display text-[6.5rem] !leading-[.95] tabular-nums lg:text-[min(13vw,25svh)]">{Math.round(p * 72)}<span className="font-sans text-xl font-semibold tracking-normal lg:text-2xl"> 점 일치</span></p>
@@ -126,14 +126,14 @@ const SCENES: Item[] = [
         ),
   },
   {
-    word: "WRITE", tone: "#ffd54a", ink: "#161a24", steps: LETTER.length, title: ["당신의 경험이", "첫 문장이 돼요"], body: "자소서가 처음이어도 괜찮아요. 지원할 회사를 고르면 AI가 항목마다 질문하고, 당신의 경험을 문장으로 함께 다듬어요.", link: ["/documents", "자소서 써 보기"],
+    word: "WRITE", tone: "#ffd54a", ink: "#161a24", steps: LETTER.length, title: ["당신의 경험이", "첫 문장이 돼요"], body: "자소서가 처음이어도 괜찮아요. 지원할 회사를 고르면 스펙업 AI 엔진이 항목마다 질문하고, 적어 둔 경험을 문장으로 함께 다듬어요.", link: ["/documents", "자소서 써 보기"],
     view: (p) => {
           const n = Math.round(p * LETTER.length);
           return <p aria-hidden className="serif text-[1.45rem] !leading-[1.75] lg:text-[min(2.7vw,2.6rem)]">{LETTER.slice(0, n)}<span className="opacity-0">{LETTER.slice(n)}</span></p>;
         },
   },
   {
-    word: "ASK", tone: "#161a24", ink: "#ffffff", steps: 3, title: ["면접에서 받을 질문을", "미리 알려 드려요"], body: "당신의 자소서와 공고를 함께 읽고 예상 질문을 뽑아요. 왜 묻는지, 어떻게 답하면 좋은지도 설명해 드려요.", link: ["/documents", "면접 질문 받기"],
+    word: "ASK", tone: "#161a24", ink: "#ffffff", steps: 3, title: ["면접에서 받을 질문을", "미리 알려 드려요"], body: "써 둔 자소서와 공고를 함께 읽고 예상 질문을 뽑아요. 왜 묻는지, 어떻게 답하면 좋은지도 설명해 드려요.", link: ["/documents", "면접 질문 받기"],
     view: (p) => <ol aria-hidden>{ASKS.map((q, i) => <li key={q} className={`flex gap-5 border-t border-white/40 py-5 transition-[opacity,translate] duration-700 ease-glide lg:gap-8 lg:py-7 ${Math.round(p * 3) > i ? "" : "translate-y-6 opacity-0"}`}><span className="latin w-12 shrink-0 whitespace-nowrap text-3xl text-[#ffd54a] lg:w-20 lg:text-5xl">Q{i + 1}</span><span className="serif text-[1.3rem] leading-snug lg:text-[1.9rem]">{q}</span></li>)}</ol>,
   },
   {
