@@ -28,13 +28,16 @@ function useJobs() {
 }
 const byDeadline = (a: Job, b: Job) => (a.end || "9").localeCompare(b.end || "9");
 
+// 목록의 큰 글자 칸에 들어가도록 줄인 말
+const SHORT: Record<string, string> = { "오늘 마감": "오늘", "마감일 확인": "미정" };
+
 function JobRows({ jobs, major }: { jobs: Job[]; major?: string }) {
   return (
     <ul className="rows mt-10">
       {jobs.map((j, i) => (
         <li key={j.id} className="rise" style={{ "--i": Math.min(i % 24, 9) + 3 } as React.CSSProperties}>
           <Link href={`/jobs/${j.id}`} className="row grid gap-x-10 gap-y-2 py-6 lg:grid-cols-[12rem_1fr_17rem] lg:items-center lg:py-7">
-            <span className="day whitespace-nowrap font-letter text-[3.2rem] leading-none tracking-[-0.06em] lg:text-[4.8rem]">{[...dueText(j.end)].map((c, n) => <span key={n} style={{ "--n": n } as React.CSSProperties}>{c}</span>)}</span>
+            <span className="day whitespace-nowrap font-letter text-[3.2rem] leading-none tracking-[-0.06em] lg:text-[4.8rem]">{[...(SHORT[dueText(j.end)] ?? dueText(j.end))].map((c, n) => <span key={n} style={{ "--n": n } as React.CSSProperties}>{c}</span>)}</span>
             <span className="min-w-0">
               <ViewTransition name={`job-${j.id}`} share="title" default="none"><span className="serif line-clamp-3 text-[1.55rem] leading-snug lg:text-[2.3rem] lg:leading-[1.22]">{j.title}</span></ViewTransition>
               <span className="mt-1.5 block text-soft">{j.org}{major && matchesMajor(j.fields, major) && <span className="font-semibold text-lamp"> · 내 전공</span>}</span>
