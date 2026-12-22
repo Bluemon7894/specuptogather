@@ -30,15 +30,19 @@ function Caption({ p, range, title, body, last }: { p: MotionValue<number>; rang
 }
 
 const HEAD = [["흩어진", "공고를"], ["나의", "기회로"]];
-function Intro({ children }: { children?: React.ReactNode }) {
+function Headline() {
   return (
-    <>
-      <h1 className="display text-[clamp(3rem,9.2vw,8rem)] !leading-[1.16]">
-        {HEAD.map((line, n) => <span key={n} className="block">{line.map((w, k) => <span key={w}><span className="mask"><span style={{ "--i": n * 2 + k } as React.CSSProperties}>{w}</span></span>{k === 0 && " "}</span>)}</span>)}
-      </h1>
-      <p className="rise mx-auto mt-7 max-w-md text-balance text-lg" style={{ "--i": 9 } as React.CSSProperties}>직업계고 학생을 위한 공공기관 채용 공고, 스펙 분석, 자소서 준비를 한곳에서.</p>
-      <div className="rise mt-8 flex flex-wrap justify-center gap-3" style={{ "--i": 11 } as React.CSSProperties}><Link href="/jobs" className="btn">내 전공 공고 보기</Link>{children}</div>
-    </>
+    <h1 className="display text-[clamp(3.1rem,9.6vw,9.4rem)] !leading-[1.1]">
+      {HEAD.map((line, n) => <span key={n} className="block">{line.map((w, k) => <span key={w}><span className="mask"><span style={{ "--i": n * 2 + k + 6 } as React.CSSProperties}>{w}</span></span>{k === 0 && " "}</span>)}</span>)}
+    </h1>
+  );
+}
+function Lead({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="rise lg:max-w-xs" style={{ "--i": 16 } as React.CSSProperties}>
+      <p className="text-balance text-base lg:text-lg">직업계고 학생을 위한 공공기관 채용 공고, 스펙 분석, 자소서 준비를 한곳에서.</p>
+      <div className="mt-5 flex flex-wrap gap-3"><Link href="/jobs" className="btn">내 전공 공고 보기</Link>{children}</div>
+    </div>
   );
 }
 
@@ -46,9 +50,9 @@ export function ScrollStory() {
   const on = useMotionOn();
   if (on) return <Story3D />;
   return (
-    <section className="mx-auto max-w-4xl px-6 py-24 text-center">
-      <Intro><button className="btn btn-line" onClick={enableMotion}>3D 움직임 켜기</button></Intro>
-      <div className="mt-28 space-y-20">{STEPS.map((s) => <div key={s.title[0]}><h2 className="display text-4xl lg:text-5xl">{s.title.join(" ")}</h2><p className="mx-auto mt-4 max-w-xl text-lg text-soft">{s.body}</p></div>)}</div>
+    <section className="mx-auto max-w-6xl px-6 py-24">
+      <Headline /><div className="mt-8"><Lead><button className="btn btn-line" onClick={enableMotion}>3D 움직임 켜기</button></Lead></div>
+      <div className="mt-28 space-y-20">{STEPS.map((s) => <div key={s.title[0]}><h2 className="display text-4xl lg:text-5xl">{s.title.join(" ")}</h2><p className="mt-4 max-w-xl text-lg text-soft">{s.body}</p></div>)}</div>
     </section>
   );
 }
@@ -69,14 +73,14 @@ function Story3D() {
   }, []);
 
   const opacity = useTransform(p, [0, 0.07, 0.14], [1, 1, 0]);
-  const scale = useTransform(p, [0, 0.14], [1, 1.5]);
+  const rise = useTransform(p, [0, 0.14], ["0vh", "-22vh"]);
   const introEvents = useTransform(p, (v): "auto" | "none" => (v < 0.08 ? "auto" : "none"));
   const ctaOpacity = useTransform(p, [0.86, 0.92], [0, 1]);
   const ctaEvents = useTransform(p, (v): "auto" | "none" => (v > 0.9 ? "auto" : "none"));
   return (
     <section ref={ref} data-story className="relative -mt-[var(--head,4.1rem)] h-[820vh]" aria-label="서비스 소개">
       <div className="sticky top-0 h-svh overflow-hidden">
-        <motion.div style={{ opacity, scale, pointerEvents: introEvents }} className="absolute inset-0 flex flex-col items-center justify-center px-6 pt-10 text-center text-[var(--on)]"><Intro /></motion.div>
+        <motion.div style={{ opacity, y: rise, pointerEvents: introEvents }} className="absolute inset-x-6 bottom-8 flex flex-col gap-6 text-[var(--on)] lg:inset-x-[max(2.5rem,calc(50vw-42rem))] lg:bottom-12 lg:flex-row lg:items-end lg:justify-between"><Headline /><Lead /></motion.div>
         {STEPS.map((s, i) => <Caption key={s.title[0]} p={p} {...s} last={i === 2} />)}
         <motion.div style={{ opacity: ctaOpacity, pointerEvents: ctaEvents }} className="absolute inset-x-6 bottom-6 lg:hidden"><Link href="/profile" className="btn w-full">내 스펙 등록하기</Link></motion.div>
       </div>
