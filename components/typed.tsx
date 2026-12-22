@@ -27,5 +27,5 @@ export function Typed({ text, wait = 0, className = "" }: { text: string; wait?:
   );
 }
 // 짧은 글은 또박또박, 긴 글은 5초 안에 끝나게 쓴다.
-const typing = (text: string) => Math.min(34, 5000 / Math.max(1, text.length));
+const typing = (text: string) => Math.min(24, 5000 / Math.max(1, text.length));
 export const typingTime = (text: string) => text.length * typing(text);

@@ -30,7 +30,8 @@ export function AssistBar({ jobId, profile, section, text, onApply }: { jobId: s
     catch (e) { setError(e instanceof Error ? e.message : "다시 시도해 주세요."); } finally { setBusy(false); }
   }
   const apply = (t: string) => { setBefore(text); onApply(t.replace(/^#+ /gm, "")); setRes(null); }; // "## "는 항목을 나누는 표시라 글에 넣지 않는다
-  const written = !!text.trim();
+  const written = !!text.trim(), spoken = [res?.message ?? "", ...(res?.points ?? [])].map(typingTime); // 펜은 하나라 앞 글을 다 쓴 뒤 다음 글로 넘어간다
+  const after = (n: number) => spoken.slice(0, n).reduce((a, b) => a + b, 0);
   return (
     <div className="mt-6">
       <p className="mb-1 text-[15px] font-semibold">AI에게 물어보거나 부탁하기</p>
@@ -47,9 +48,9 @@ export function AssistBar({ jobId, profile, section, text, onApply }: { jobId: s
       {res && !busy && (
         <div ref={panel} className="unfold mt-6 bg-[#dfe8ff] p-6 lg:p-8" aria-live="polite">
           <p className="serif text-xl leading-snug lg:text-2xl"><Typed text={res.message} /></p>
-          {res.points.length > 0 && <ol className="mt-4 space-y-2 text-[17px]">{res.points.map((x, i) => <li key={i} className="flex gap-3"><b className="latin mt-1.5 w-6 shrink-0 text-lamp">{i + 1}</b><Typed text={x} wait={typingTime(res.message) + res.points.slice(0, i).reduce((n, p) => n + typingTime(p), 0)} /></li>)}</ol>}
+          {res.points.length > 0 && <ol className="mt-4 space-y-2 text-[17px]">{res.points.map((x, i) => <li key={i} className="flex gap-3"><b className="latin mt-1.5 w-6 shrink-0 text-lamp">{i + 1}</b><Typed text={x} wait={after(i + 1)} /></li>)}</ol>}
           {res.suggestion.trim() && <>
-            <p className="mt-6 whitespace-pre-line border-t border-ink/30 pt-5 text-[17px] leading-[1.95]"><Typed text={res.suggestion} wait={typingTime(res.message)} /></p>
+            <p className="mt-6 whitespace-pre-line border-t border-ink/30 pt-5 text-[17px] leading-[1.95]"><Typed text={res.suggestion} wait={after(spoken.length)} /></p>
             <p className="mt-2 text-sm text-soft">공백 포함 {res.suggestion.length}자</p>
           </>}
           <div className="mt-5 flex flex-wrap gap-2">
