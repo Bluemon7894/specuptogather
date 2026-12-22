@@ -33,7 +33,7 @@ async function enter(req: Request) {
   }
   // 시연 계정을 적어 두면 그 계정만 AI를 쓸 수 있다.
   const demo = (process.env.AI_DEMO_EMAILS ?? "").toLowerCase().split(/[\s,;"']+/).filter(Boolean);
-  if (demo.length && !demo.includes(user.email.toLowerCase())) throw new HttpError(403, "지금은 시연용 계정만 AI를 쓸 수 있어요.");
+  if (demo.length && !demo.includes(user.email.toLowerCase())) throw new HttpError(403, `지금은 시연용 계정만 AI를 쓸 수 있어요. 로그인한 계정: ${user.email || "이메일 없음"}`);
   return user;
 }
 const bad = () => new HttpError(400, "입력 내용을 확인해 주세요.");
