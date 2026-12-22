@@ -74,8 +74,8 @@ export function LoginGate({ title, children }: { title: string; children: React.
   if (loading) return <p className="py-24 text-center text-soft" role="status">불러오는 중이에요…</p>;
   if (user) return children;
   return (
-    <div className="card mx-auto my-12 max-w-md p-8 text-center">
-      <h1 className="text-xl font-bold">{title}</h1>
+    <div className="card rise mx-auto my-12 max-w-md p-9 text-center">
+      <h1 className="display text-3xl">{title}</h1>
       <p className="mt-2 text-soft">로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
       <LoginLink className="btn mt-6 w-full">로그인하거나 가입하기</LoginLink>
     </div>

@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
 import { AnalysisSchema, isProfileReady, type Analysis } from "@/lib/types";
 import { LoginLink, useAuth } from "./auth";
+import { Reading } from "./tilt";
 
 const COLOR = { "충족": "text-met", "일부 충족": "text-part", "확인 필요": "text-part", "부족": "text-lack" } as const;
 
@@ -48,9 +49,9 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
         : !isProfileReady(profile) ? <><p className="mt-2 text-soft">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적어 주세요.</p><Link className="btn mt-5 w-full" href="/profile">내 스펙 등록하기</Link></>
         : <>
           {!analysis && !busy && <p className="mt-2 text-soft">공고 조건과 저장된 스펙을 하나씩 비교해요.</p>}
-          {analysis && <Result a={analysis} />}
-          {busy && <p className="mt-4 text-soft" role="status">조건을 하나씩 비교하고 있어요. 30초 정도 걸릴 수 있어요.</p>}
-          {analysis && <button className="btn mt-6 w-full" onClick={() => router.push(`/documents/${job.id}`)}>자소서 만들기</button>}
+          {analysis && !busy && <Result key={JSON.stringify(analysis).length} a={analysis} />}
+          {busy && <div className="mt-2"><Reading>조건을 하나씩 비교하고 있어요. 30초 정도 걸릴 수 있어요.</Reading></div>}
+          {analysis && !busy && <button className="btn mt-6 w-full" onClick={() => router.push(`/documents/${job.id}`)}>자소서 만들기</button>}
           <button className={`btn mt-3 w-full ${analysis ? "btn-line" : ""}`} onClick={run} disabled={busy}>{busy ? "비교하는 중" : analysis ? "다시 비교하기" : "AI로 비교하기"}</button>
         </>}
       {error && <p className="mt-4 text-sm text-lack" role="alert">{error}</p>}
@@ -58,15 +59,30 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
   );
 }
 
+function CountUp({ to }: { to: number }) {
+  const [n, setN] = useState(to);
+  useEffect(() => {
+    if (document.documentElement.dataset.motion === "off") return setN(to);
+    const from = performance.now();
+    let id = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - from) / 1400);
+      setN(Math.round(to * (1 - Math.pow(1 - t, 4))));
+      if (t < 1) id = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [to]);
+  return <><span aria-hidden>{n}</span><span className="sr-only">{to}</span></>;
+}
+
 function Result({ a }: { a: Analysis }) {
   return (
     <div className="mt-4">
-      <p><span className="text-5xl font-extrabold tracking-tight">{a.score}</span><span className="text-soft"> / 100 조건 일치도</span></p>
+      <p><span className="display text-7xl"><CountUp to={a.score} /></span><span className="text-soft"> / 100 조건 일치도</span></p>
       <p className="mt-1 text-sm text-soft">합격 확률이 아니라 AI가 본 참고 점수예요.</p>
       <p className="mt-4">{a.summary}</p>
       <ul className="mt-4">
         {a.requirements.map((r, i) => (
-          <li key={i} className="border-t border-line py-3">
+          <li key={i} className="rise border-t border-line py-3" style={{ "--i": i + 3 } as React.CSSProperties}>
             <p className="flex justify-between gap-3"><span className="font-semibold">{r.name} <span className="text-sm font-normal text-soft">{r.kind}</span></span><b className={`shrink-0 ${COLOR[r.status]}`}>{r.status}</b></p>
             <p className="mt-0.5 text-sm text-soft">{r.reason}</p>
           </li>

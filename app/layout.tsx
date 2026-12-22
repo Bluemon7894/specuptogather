@@ -4,6 +4,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth";
 import { Header } from "@/components/header";
+import { WorldCanvas } from "@/components/world";
 
 const display = Hahmlet({ weight: ["400", "600"], variable: "--font-hahmlet", preload: false, display: "swap" });
 export const metadata: Metadata = {
@@ -14,8 +15,9 @@ export const viewport: Viewport = { themeColor: "#edf1f6" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={display.variable}>
+    <html lang="ko" className={display.variable} suppressHydrationWarning>
       <body>
+        <WorldCanvas />
         <AuthProvider>
           <Header />
           <main>{children}</main>

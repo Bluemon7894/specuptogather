@@ -2,7 +2,7 @@
 @theme {
   --color-mist: #edf1f6;
   --color-ink: #101b2d;
-  --color-soft: #53617a;
+  --color-soft: #46536b;
   --color-line: #d3dbe6;
   --color-cobalt: #2747c7;
   --color-met: #0a7558;
@@ -12,14 +12,15 @@
   --font-display: var(--font-hahmlet), "Pretendard Variable", serif;
 }
 @layer base {
-  body { background: var(--color-mist); color: var(--color-ink); line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+  html { --on: var(--color-ink); background: var(--color-mist); }
+  body { min-height: 100svh; color: var(--color-ink); line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
   button, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
   h1, h2, h3 { text-wrap: balance; line-height: 1.3; }
 }
 @layer components {
-  .card { background: #fff; border: 1px solid var(--color-line); border-radius: 14px; }
+  .card { background: rgb(255 255 255 / .94); border: 1px solid rgb(16 27 45 / .09); border-radius: 14px; box-shadow: 0 1px 1px rgb(16 27 45 / .04), 0 22px 44px -28px rgb(35 58 120 / .4); }
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 10px; background: var(--color-cobalt); color: #fff; font-weight: 700; transition: background .15s; }
   .btn:hover { background: #1c36a3; }
   .btn:disabled { background: #8b97ad; }
@@ -30,11 +31,45 @@
   .tag { display: inline-block; padding: 2px 9px; border-radius: 6px; background: #e6ecf5; color: #33425c; font-size: 13px; font-weight: 600; }
   .display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.045em; line-height: 1.28; }
 }
-/* 3D 소개 장면 */
-.stage { perspective: 1400px; }
-.scene, .flip { transform-style: preserve-3d; }
-.sheet { position: absolute; left: 0; top: 0; background: #fff; border-radius: 12px; box-shadow: 0 24px 48px -20px rgb(16 27 45 / .3), 0 0 0 1px rgb(16 27 45 / .06); will-change: transform; }
-.face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 12px; background: #fff; }
+/* 하늘이 어두운 동안에는 글자와 메뉴가 밝아진다. 첫 화면은 3D가 준비되기 전에도 밤하늘 색이다. */
+html[data-tone="dark"] { --on: #f5f8ff; }
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-story]):not([data-tone]) { --on: #f5f8ff; background: linear-gradient(#060b18, #13255a) fixed; }
+}
+.site-header { position: sticky; top: 0; z-index: 50; color: var(--on); transition: color .5s, background-color .5s; background: rgb(237 241 246 / .72); backdrop-filter: blur(14px) saturate(1.3); }
+html[data-tone="dark"] .site-header, html:has([data-story]):not([data-tone]) .site-header { background: linear-gradient(rgb(6 11 24 / .82), rgb(6 11 24 / .5) 60%, transparent); backdrop-filter: none; }
+
+/* 등장 */
+@keyframes rise { from { opacity: 0; transform: translateY(34px); } }
+@keyframes unmask { from { transform: translateY(112%) rotate(3deg); } }
+.rise { animation: rise .95s cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 70ms + 120ms) backwards; }
+.mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding: .08em .05em .12em; margin: -.08em -.05em -.12em; }
+.mask > span { display: inline-block; transform-origin: 0 100%; animation: unmask 1.3s cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 60ms + 250ms) backwards; }
+
+/* 손에 든 종이처럼 기울어지는 카드 */
+.tilt { position: relative; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.16, 1, .3, 1), box-shadow .5s; }
+.tilt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s; background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(255 214 176 / .38), transparent 70%); mix-blend-mode: multiply; }
+@media (hover: hover) { .tilt:hover { box-shadow: 0 34px 60px -30px rgb(35 58 120 / .6); } .tilt:hover::after { opacity: 1; } }
+
+/* AI가 읽는 동안 */
+@keyframes scan { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(132px); } }
+@keyframes float { 0%, 100% { transform: rotateX(14deg) rotateY(-20deg) translateY(4px); } 50% { transform: rotateX(8deg) rotateY(16deg) translateY(-6px); } }
+.reading { perspective: 700px; height: 190px; display: grid; place-items: center; }
+.reading > div { position: relative; width: 116px; height: 150px; padding: 20px 16px; background: #fff; border-radius: 4px; box-shadow: 0 26px 40px -18px rgb(35 58 120 / .5); animation: float 5s ease-in-out infinite; }
+.reading i { display: block; height: 6px; margin-bottom: 11px; background: #dbe3ef; }
+.reading b { position: absolute; left: -12px; right: -12px; top: 8px; height: 3px; background: var(--color-cobalt); box-shadow: 0 0 22px 7px rgb(39 71 199 / .38); animation: scan 2.6s ease-in-out infinite; }
+
+/* 공고 카드가 상세 화면으로 이어진다 */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { display: none; }
+::view-transition-group(.sheet) { animation-duration: .65s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+::view-transition-old(.sheet), ::view-transition-new(.sheet) { height: 100%; object-fit: cover; object-position: top left; overflow: clip; border-radius: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) :is(.rise, .mask > span, .reading > div, .reading b) { animation: none; }
+  html:not([data-motion="on"]) .tilt { transform: none; }
+  html:not([data-motion="on"])::view-transition-group(*), html:not([data-motion="on"])::view-transition-old(*), html:not([data-motion="on"])::view-transition-new(*) { animation: none !important; }
+}
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; }

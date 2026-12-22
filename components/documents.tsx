@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
 import type { SavedDoc } from "@/lib/types";
 import { useAuth } from "./auth";
+import { Reading, tilting } from "./tilt";
 
 const LOAD_ERROR = "저장된 내용을 불러오지 못했어요. 새로고침해 주세요.";
 
@@ -27,18 +28,18 @@ export function DocumentList() {
   }
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight">내 자소서</h1>
+      <h1 className="rise display text-[clamp(2.2rem,5.2vw,4.2rem)]">내 자소서</h1>
       {error && <p className="mt-4 text-lack" role="alert">{error}</p>}
       {!docs && !error && <p className="mt-6 text-soft" role="status">불러오는 중이에요…</p>}
       {docs?.length === 0 && <div className="card mt-6 p-8 text-center"><p>아직 저장된 자소서가 없어요.</p><Link href="/jobs" className="btn mt-5">공고 고르러 가기</Link></div>}
-      <ul className="mt-6 space-y-3">
-        {docs?.map((d) => (
-          <li key={d.jobId} className="card flex items-center gap-4 p-5">
+      <ul className="mt-8 space-y-4">
+        {docs?.map((d, i) => (
+          <li key={d.jobId} className="rise" style={{ "--i": Math.min(i, 10) + 1 } as React.CSSProperties}><div {...tilting} className="card tilt flex items-center gap-4 p-6">
             <Link href={d.letter ? `/documents/${d.jobId}` : `/jobs/${d.jobId}`} className="min-w-0 flex-1 hover:text-cobalt">
-              <span className="block text-sm text-soft">{d.org}</span><span className="block font-bold">{d.jobTitle}</span>
+              <span className="block text-sm text-soft">{d.org}</span><span className="block text-xl font-bold">{d.jobTitle}</span>
               <span className="mt-1 block text-sm text-soft">{d.letter ? "자소서 작성됨" : "분석만 완료"}{d.analysis && ` · 조건 일치도 ${d.analysis.score}`}</span>
             </Link>
-            <button className="min-h-11 px-2 text-sm text-lack" onClick={() => remove(d)}>삭제</button>
+            <button className="min-h-11 px-2 text-sm text-lack" onClick={() => remove(d)}>삭제</button></div>
           </li>
         ))}
       </ul>
@@ -102,7 +103,7 @@ export function LetterEditor({ jobId }: { jobId: string }) {
       <div className="no-print">
         <Link href={`/jobs/${jobId}`} className="inline-flex min-h-11 items-center text-soft hover:text-ink">공고로 돌아가기</Link>
         <p className="mt-2 font-semibold text-soft">{saved.org}</p>
-        <h1 className="text-2xl font-extrabold">{saved.jobTitle}</h1>
+        <h1 className="display mt-1 text-3xl lg:text-[2.7rem]">{saved.jobTitle}</h1>
         <div className="mt-6 flex gap-2" role="group" aria-label="문서 종류">
           {([["letter", "자소서"], ["resume", "이력서"]] as const).map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`btn btn-sm ${tab === k ? "" : "btn-line"}`}>{name}</button>)}
         </div>
@@ -121,12 +122,14 @@ export function LetterEditor({ jobId }: { jobId: string }) {
         </>
       ) : (
         <>
-          {!letter && !busy ? (
+          {busy && !letter ? (
+            <div className="card mt-5 p-8"><Reading>경험을 읽고 첫 문장을 고르고 있어요.</Reading></div>
+          ) : !letter ? (
             <div className="card mt-5 p-8 text-center"><p>저장된 스펙과 분석 결과로 초안을 써 드려요.</p><button className="btn mt-5" onClick={generate}>AI로 초안 쓰기</button></div>
           ) : (
             <>
               <label className="no-print mt-5 block"><span className="sr-only">자소서 내용</span>
-                <textarea className="field !p-6 !leading-8" rows={24} value={letter} readOnly={busy} onChange={(e) => { setLetter(e.target.value); setStatus(""); }} placeholder={busy ? "첫 문장을 고르고 있어요…" : ""} /></label>
+                <textarea className="field !p-6 !leading-8" rows={24} value={letter} readOnly={busy} onChange={(e) => { setLetter(e.target.value); setStatus(""); }} /></label>
               <p className="no-print mt-2 text-soft" aria-live="polite">{busy ? "초안을 쓰고 있어요." : `공백 포함 ${plain.length.toLocaleString()}자`}{!busy && blanks > 0 && <span className="font-semibold text-part"> · 직접 채울 빈칸 {blanks}곳</span>} {status}</p>
               {!busy && <div className="no-print mt-4 flex flex-wrap gap-2">
                 <button className="btn" onClick={() => save(letter)}>수정한 내용 저장</button>

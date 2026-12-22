@@ -63,8 +63,8 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="card mx-auto max-w-md p-7">
-      <h1 className="text-2xl font-extrabold tracking-tight">{signup ? "회원가입" : "로그인"}</h1>
+    <form onSubmit={submit} className="card rise mx-auto max-w-md p-7 sm:p-9">
+      <h1 className="display text-4xl">{signup ? "회원가입" : "로그인"}</h1>
       <label className="mt-6 block"><span className="mb-1 block text-sm font-semibold">이메일</span>
         <input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className="mt-4 block"><span className="mb-1 block text-sm font-semibold">비밀번호</span>

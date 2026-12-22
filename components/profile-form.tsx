@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "./auth";
+import { tilting } from "./tilt";
 import { CERT_SUGGESTIONS, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
 import { emptyProfile, type Profile } from "@/lib/types";
 
@@ -31,10 +32,11 @@ export function ProfileForm() {
   }
 
   return (
-    <form onSubmit={submit}>
-      <h1 className="text-3xl font-extrabold tracking-tight">내 스펙</h1>
+    <div className="grid items-start gap-10 lg:grid-cols-[1fr_21rem]">
+    <form onSubmit={submit} className="min-w-0">
+      <h1 className="rise display text-[clamp(2.2rem,5.2vw,4.2rem)]">내 스펙</h1>
       <p className="mt-2 text-soft">AI 분석을 누르면 여기 적은 내용이 Claude로 전송돼요. 이름, 연락처, 주민등록번호는 적지 마세요.</p>
-      <section className="card mt-6 space-y-6 p-6">
+      <section className="card rise mt-8 space-y-6 p-6" style={{ "--i": 2 } as React.CSSProperties}>
         <div className="grid gap-4 sm:grid-cols-3">
           <Pick name="학교 유형" value={form.schoolType} onChange={(v) => set("schoolType", v)} options={["특성화고", "마이스터고", "일반고 직업반"]} />
           <Pick name="전공 계열" value={form.major} onChange={(v) => set("major", v)} options={MAJOR_NAMES} placeholder="선택해 주세요" required />
@@ -71,7 +73,7 @@ export function ProfileForm() {
       <section className="card mt-5 p-6">
         <label><span className="block text-lg font-bold">나의 강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
       </section>
-      <div className="sticky bottom-0 mt-5 flex flex-wrap items-center gap-4 bg-mist/90 py-4 backdrop-blur">
+      <div className="card sticky bottom-3 mt-5 flex flex-wrap items-center gap-4 p-3">
         <button className="btn" disabled={state === "saving"}>{state === "saving" ? "저장하는 중" : "스펙 저장하기"}</button>
         <p aria-live="polite">
           {state === "saved" && <>저장했어요. <Link href="/jobs" className="font-bold text-cobalt underline">맞는 공고 보기</Link></>}
@@ -79,6 +81,27 @@ export function ProfileForm() {
         </p>
       </div>
     </form>
+    <SpecCard form={form} />
+    </div>
+  );
+}
+
+// 입력하는 대로 채워지는 나의 카드. 소개 장면의 공고 카드와 같은 종이다.
+function SpecCard({ form }: { form: Profile }) {
+  const done = form.experiences.filter((x) => x.title.trim()).length;
+  return (
+    <aside className="rise hidden lg:sticky lg:top-28 lg:block" style={{ "--i": 5 } as React.CSSProperties} aria-label="입력한 스펙 미리보기">
+      <div {...tilting} className="card tilt flex min-h-[27rem] flex-col p-7">
+        <p className="font-bold text-cobalt">{form.schoolType} · {form.grade}</p>
+        <p className="display mt-3 text-4xl">{form.major || "전공을 골라 주세요"}</p>
+        <div className="mt-6 flex flex-wrap gap-1.5">{form.certificates.slice(0, 6).map((c) => <span key={c} className="tag rise">{c}</span>)}{form.certificates.length > 6 && <span className="tag">외 {form.certificates.length - 6}개</span>}</div>
+        <dl className="mt-auto pt-8">
+          {([["자격증", form.certificates.length], ["기술·장비", form.skills.length], ["경험", done]] as const).map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between border-t border-line py-2"><dt className="text-soft">{k}</dt><dd className="display text-2xl">{v}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </aside>
   );
 }
 function Pick({ name, value, onChange, options, placeholder, required }: { name: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; required?: boolean }) {

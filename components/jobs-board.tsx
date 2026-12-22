@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { ViewTransition, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
+import { tilting } from "./tilt";
 import { MAJOR_NAMES, REGIONS, daysLeft, label, matchesMajor } from "@/lib/catalog";
 import type { Job, JobsResponse } from "@/lib/types";
 
@@ -32,11 +33,13 @@ export function Deadline({ end }: { end: string }) {
   return <span className={`shrink-0 font-bold ${d <= 3 ? "text-lack" : "text-ink"}`}>{d < 0 ? "마감" : d === 0 ? "오늘 마감" : `D-${d}`}</span>;
 }
 
-function JobCard({ job, match }: { job: Job; match?: boolean }) {
+function JobCard({ job, match, order = 0 }: { job: Job; match?: boolean; order?: number }) {
   return (
-    <Link href={`/jobs/${job.id}`} className="card flex h-full flex-col p-5 text-ink transition-[border-color,transform] hover:-translate-y-0.5 hover:border-cobalt">
+    <div className="rise h-full" style={{ "--i": Math.min(order, 11) } as React.CSSProperties}>
+    <ViewTransition name={`job-${job.id}`} share="sheet" default="none">
+    <Link href={`/jobs/${job.id}`} {...tilting} className="card tilt flex h-full min-h-56 flex-col p-6 text-ink">
       <span className="flex justify-between gap-3"><span className="font-semibold text-soft">{job.org}</span><Deadline end={job.end} /></span>
-      <span className="mt-2 line-clamp-3 text-lg font-bold leading-snug">{job.title}</span>
+      <span className="mt-3 line-clamp-3 text-xl font-bold leading-snug">{job.title}</span>
       <span className="mt-4 flex flex-wrap gap-1.5">
         {match && <span className="tag !bg-cobalt !text-white">내 전공</span>}
         {job.fields.slice(0, 2).map((f) => <span key={f} className="tag">{label(f)}</span>)}
@@ -46,6 +49,8 @@ function JobCard({ job, match }: { job: Job; match?: boolean }) {
         {job.regions.slice(0, 3).join(", ")}{job.regions.length > 3 && ` 외 ${job.regions.length - 3}곳`} · {job.hireTypes.join(", ")}{job.headcount ? ` · ${job.headcount}명` : ""}
       </span>
     </Link>
+    </ViewTransition>
+    </div>
   );
 }
 
@@ -56,8 +61,8 @@ export function LiveJobs() {
   const jobs = data.jobs.filter((j) => (daysLeft(j.end) ?? -1) >= 0).sort(byDeadline).slice(0, 3);
   return (
     <>
-      {data.notice && <p className="mt-4 text-white/80">{data.notice}</p>}
-      <div className="mt-8 grid gap-4 md:grid-cols-3">{jobs.map((j) => <JobCard key={j.id} job={j} />)}</div>
+      {data.notice && <p className="mt-5 text-soft">{data.notice}</p>}
+      <div className="mt-8 grid gap-4 md:grid-cols-3">{jobs.map((j, i) => <JobCard key={j.id} job={j} order={i} />)}</div>
     </>
   );
 }
@@ -87,9 +92,9 @@ export function JobsBoard() {
   }, [data, query, major, region, type]);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10">
-      <h1 className="text-3xl font-extrabold tracking-tight">고졸로 지원할 수 있는 공공기관 공고</h1>
-      <div className="mt-6 grid grid-cols-3 gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+    <div className="mx-auto max-w-6xl px-5 pb-24 pt-14 lg:px-6 lg:pt-20">
+      <h1 className="rise display text-balance text-[clamp(2.2rem,5.2vw,4.2rem)]">고졸로 지원할 수 있는 공공기관 공고</h1>
+      <div className="card rise mt-8 grid grid-cols-3 gap-3 p-4 sm:p-5 lg:grid-cols-[2fr_1fr_1fr_1fr]" style={{ "--i": 2 } as React.CSSProperties}>
         <label className="col-span-3 lg:col-span-1"><span className="mb-1 block text-sm font-semibold">검색</span><input className="field" type="search" placeholder="기관명이나 공고 제목" value={query} onChange={(e) => { setQuery(e.target.value); setShown(24); }} /></label>
         <Select name="전공" value={major} onChange={(v) => { setPicked(v); setShown(24); }} options={MAJOR_NAMES} />
         <Select name="지역" value={region} onChange={(v) => { setRegion(v); setShown(24); }} options={REGIONS} />
@@ -105,7 +110,7 @@ export function JobsBoard() {
           <p className="mt-6 text-soft" aria-live="polite">{jobs.length.toLocaleString()}건, 마감이 가까운 순</p>
           {jobs.length === 0 && <div className="card mt-4 p-10 text-center">조건에 맞는 공고가 없어요. 지역이나 고용 형태를 ‘전체’로 바꿔 보세요.</div>}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {jobs.slice(0, shown).map((j) => <JobCard key={j.id} job={j} match={!!profile && matchesMajor(j.fields, profile.major)} />)}
+            {jobs.slice(0, shown).map((j, i) => <JobCard key={j.id} job={j} order={i % 24} match={!!profile && matchesMajor(j.fields, profile.major)} />)}
           </div>
           {jobs.length > shown && <div className="mt-8 text-center"><button className="btn btn-line" onClick={() => setShown(shown + 24)}>공고 더 보기</button></div>}
         </>
