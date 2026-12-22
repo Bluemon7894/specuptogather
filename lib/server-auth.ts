@@ -9,7 +9,7 @@ const keys = createRemoteJWKSet(
 );
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public detail?: string) {
+  constructor(public status: number, message: string) {
     super(message);
   }
 }

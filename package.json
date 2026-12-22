@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/judge.test.mjs tests/record.test.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
     "test:rules": "firebase emulators:exec --only firestore --project specuptogather \"node tests/firestore-rules.mjs\""
   },
   "dependencies": {

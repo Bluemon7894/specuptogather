@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { choose, jobCertificates, judge, fitting } from "./judge";
-import { AnalysisSchema, AssistSchema, HelpSchema, InterviewSchema, ProfileSchema, ScanSchema, type Help, type Pick, type Analysis, type JobDetail, type Profile } from "./types";
+import { AnalysisSchema, AssistSchema, HelpSchema, InterviewSchema, ProfileSchema, ScanSchema, scrub, type Help, type Pick, type JobDetail, type Profile } from "./types";
 import { askGemini, streamGemini, type Images } from "./gemini";
 import { isEmptyRead, shape, type RecordRead } from "./record";
 import { daysLeft, matchesMajor } from "./catalog";
@@ -27,8 +27,8 @@ const RULES = `당신은 직업계고(특성화고·마이스터고) 학생의 �
 const Body = z.object({
   jobId: z.string().max(30),
   profile: ProfileSchema,
-  gaps: z.array(z.string().max(300)).max(20).optional(),
-  letter: z.string().max(8000).optional(),
+  gaps: z.array(z.string().max(300).transform(scrub)).max(20).optional(),
+  letter: z.string().max(8000).transform(scrub).optional(),
   help: HelpSchema.optional(),
 });
 
@@ -53,12 +53,14 @@ export async function prepare(req: Request, needHelp = false) {
   await consumeQuota(user);
   return { ...parsed.data, job };
 }
-export async function prepareUser(req: Request) {
+export async function pick(req: Request): Promise<Pick> {
   const user = await enter(req);
   const parsed = z.object({ profile: ProfileSchema }).safeParse(await req.json().catch(() => null));
   if (!parsed.success || !parsed.data.profile.major) throw bad();
+  const profile = parsed.data.profile;
+  const details = await candidates(profile);
   await consumeQuota(user);
-  return parsed.data;
+  return recommend(profile, details);
 }
 
 const context = (job: JobDetail, profile: Profile) =>
@@ -137,10 +139,15 @@ export const analyze = async (job: JobDetail, profile: Profile) => judge(await s
 export const interview = (job: JobDetail, profile: Profile, letter = "") => structured(InterviewSchema, interviewPrompt(job, profile, letter));
 
 // 전공, 지역, 고용 형태로 후보를 좁힌 뒤 공고 원문까지 읽혀서 고르게 한다. 목록에 없는 공고는 추천할 수 없다.
-export async function pick(profile: Profile): Promise<Pick> {
+async function candidates(profile: Profile) {
   const { jobs } = await getJobs();
   const near = (j: { regions: string[] }) => !profile.regions.length || j.regions.some((r) => r === "전국" || profile.regions.some((p) => r.includes(p)));
-  const score = (j: (typeof jobs)[number]) => (matchesMajor(j.fields, profile.major) ? 6 - Math.min(j.fields.length, 4) * 0.5 : 0) + (near(j) ? 3 : 0) + (j.hireTypes.some((h) => /정규|무기|인턴/.test(h)) ? 1.5 : 0) + (j.career === "신입" ? 1 : 0) + ((daysLeft(j.end) ?? 0) >= 2 ? 1 : -1);
+  const score = (j: (typeof jobs)[number]) => {
+    const preferred = j.hireTypes.some((h) => h === "정규직" || /무기|인턴/.test(h));
+    const focused = 6 - Math.min(j.fields.length, 4) * 0.5;
+    return focused + (near(j) ? 3 : 0) + (preferred ? 1.5 : 0)
+      + (j.career === "신입" ? 1 : 0) + ((daysLeft(j.end) ?? 0) >= 2 ? 1 : -1);
+  };
   // 제목에 제한채용이라고 적힌 공고는 대상이 아닌 학생이 지원할 수 없어 처음부터 뺀다.
   const limited = (title: string) => /장애인|보훈|경력직/.test(title);
   const fits = jobs.filter((j) => (daysLeft(j.end) ?? 0) >= 0 && !limited(j.title) && matchesMajor(j.fields, profile.major)).sort((a, b) => score(b) - score(a));
@@ -155,6 +162,10 @@ export async function pick(profile: Profile): Promise<Pick> {
     return !d ? [] : { jobId: j.id, title: j.title, org: j.org, fields: j.fields, regions: j.regions, hireTypes: j.hireTypes, career: j.career, headcount: j.headcount, daysLeft: daysLeft(j.end), qualification: d.qualification.slice(0, 1200), preference: d.preference.slice(0, 600) };
   });
   if (!details.length) throw new HttpError(502, "공고 원문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+  return details;
+}
+
+async function recommend(profile: Profile, details: Awaited<ReturnType<typeof candidates>>): Promise<Pick> {
   const found = await structured(RawPicks, `<job>\n${JSON.stringify(details, null, 1)}\n</job>\n<profile>\n${JSON.stringify(profile, null, 1)}\n</profile>
 
 위 공고를 하나도 빼지 말고 모두 평가해서, 이 학생에게 맞는 순서로 picks에 넣어 주세요. 어느 공고를 보여 줄지는 답을 받은 뒤에 따로 정하니, 맞지 않는 공고도 그대로 사실만 적으세요.
@@ -248,7 +259,7 @@ export async function writeLetter(job: JobDetail, profile: Profile, gaps: string
         if (final.stop_reason !== "end_turn") throw new Error(`stop: ${final.stop_reason}`);
         controller.close();
       } catch (e) {
-        console.error("letter", e instanceof Error ? e.message : e);
+        console.error("letter", e instanceof Error ? e.name : "unknown");
         controller.error(e);
       }
     },
@@ -259,9 +270,9 @@ export async function writeLetter(job: JobDetail, profile: Profile, gaps: string
 }
 
 export function toResponse(e: unknown) {
-  if (e instanceof HttpError) return Response.json({ error: e.message, detail: e.detail }, { status: e.status });
+  if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
   if (e instanceof Error && (e.name === "TimeoutError" || e instanceof SyntaxError)) return Response.json({ error: "AI가 답을 끝내지 못했어요. 다시 시도해 주세요." }, { status: 504 });
-  console.error("ai", e instanceof Error ? e.message : e);
+  console.error("ai", e instanceof Error ? e.name : "unknown");
   if (e instanceof Anthropic.AuthenticationError) {
     return Response.json({ error: "AI 키가 올바르지 않아요. 설정을 확인해 주세요." }, { status: 503 });
   }

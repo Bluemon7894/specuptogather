@@ -26,8 +26,11 @@ const message = (e: unknown) =>
 function nextPath() {
   const next = new URLSearchParams(location.search).get("next");
   if (!next) return null;
-  const url = new URL(next, location.origin);
-  return url.origin === location.origin ? url.pathname : null;
+  try {
+    const url = new URL(next, location.origin);
+    if (url.origin !== location.origin || url.pathname.startsWith("//") || url.pathname === "/login") return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch { return null; }
 }
 
 export function LoginForm() {
@@ -56,11 +59,13 @@ export function LoginForm() {
   async function reset() {
     setError(""); setNotice("");
     if (!email.trim()) return setError("비밀번호를 바꿀 이메일을 먼저 입력해 주세요.");
+    setBusy(true);
     try {
       auth.languageCode = "ko";
       await sendPasswordResetEmail(auth, email.trim());
       setNotice("가입한 이메일이라면 비밀번호 변경 메일이 도착해요. 스팸함도 확인해 주세요.");
     } catch (err) { setError(message(err)); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -76,8 +81,8 @@ export function LoginForm() {
       {notice && <p className="mt-4 text-met" role="status">{notice}</p>}
       <button className="btn btn-ink mt-6 w-full" disabled={busy}>{busy ? "확인하는 중" : signup ? "가입하기" : "로그인"}</button>
       <div className="mt-3 flex flex-wrap justify-between text-[15px] text-soft">
-        <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); setNotice(""); }}>{signup ? "이미 계정이 있어요" : "처음이라면 회원가입"}</button>
-        {!signup && <button type="button" className="link" onClick={reset}>비밀번호를 잊었어요</button>}
+        <button type="button" className="link" disabled={busy} onClick={() => { setMode(signup ? "login" : "signup"); setError(""); setNotice(""); }}>{signup ? "이미 계정이 있어요" : "처음이라면 회원가입"}</button>
+        {!signup && <button type="button" className="link" disabled={busy} onClick={reset}>비밀번호를 잊었어요</button>}
       </div>
       </div>
     </form>

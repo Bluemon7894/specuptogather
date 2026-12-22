@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -15,6 +15,7 @@ type Ctx = {
   loading: boolean;
   error: string;
   logout: () => Promise<void>;
+  beforeLogout: React.RefObject<(() => Promise<boolean>) | null>;
   saveProfile: (p: Profile) => Promise<void>;
 };
 const AuthContext = createContext<Ctx | null>(null);
@@ -24,38 +25,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const beforeLogout = useRef<(() => Promise<boolean>) | null>(null);
 
-  useEffect(
-    () =>
-      onAuthStateChanged(auth, async (next) => {
-        setLoading(true);
-        setUser(next);
-        setProfile(null);
-        if (next) {
-          try {
-            const snap = await getDoc(doc(db, "users", next.uid));
-            const parsed = ProfileSchema.safeParse(snap.data());
-            if (auth.currentUser?.uid === next.uid && parsed.success) setProfile(parsed.data);
-            setError("");
-          } catch {
-            setError("저장된 스펙을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
-          }
+  useEffect(() => {
+    let version = 0;
+    const unsubscribe = onAuthStateChanged(auth, async (next) => {
+      const current = ++version;
+      setLoading(true);
+      setUser(next);
+      setProfile(null);
+      setError("");
+      if (next) {
+        try {
+          const snap = await getDoc(doc(db, "users", next.uid));
+          if (current !== version) return;
+          const parsed = ProfileSchema.safeParse(snap.data());
+          if (parsed.success) setProfile(parsed.data);
+          else if (snap.exists()) setError("저장된 스펙 형식을 확인하지 못했어요.");
+        } catch {
+          if (current === version) setError("저장된 스펙을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
         }
-        setLoading(false);
-      }),
-    [],
-  );
-
-  const saveProfile = useCallback(async (p: Profile) => {
-    if (!auth.currentUser) throw new Error("로그인이 필요해요.");
-    const clean = ProfileSchema.parse(p);
-    await setDoc(doc(db, "users", auth.currentUser.uid), clean);
-    setProfile(clean);
+      }
+      if (current === version) setLoading(false);
+    });
+    return () => { version++; unsubscribe(); };
   }, []);
 
+  const saveProfile = useCallback(async (p: Profile) => {
+    const uid = user?.uid;
+    if (!uid || auth.currentUser?.uid !== uid) throw new Error("로그인이 필요해요.");
+    const clean = ProfileSchema.parse(p);
+    await setDoc(doc(db, "users", uid), clean);
+    if (auth.currentUser?.uid === uid) setProfile(clean);
+  }, [user]);
+
+  async function logout() {
+    if (beforeLogout.current && !(await beforeLogout.current())) return;
+    if (auth.currentUser?.uid === user?.uid) await signOut(auth);
+  }
+
   return (
-    <AuthContext value={{ user, profile, loading, error, logout: () => signOut(auth), saveProfile }}>
-      {children}
+    <AuthContext value={{ user, profile, loading, error, logout, beforeLogout, saveProfile }}>
+      <Fragment key={user?.uid ?? "guest"}>{children}</Fragment>
     </AuthContext>
   );
 }
@@ -68,7 +79,10 @@ export function useAuth() {
 // 로그인한 뒤 보던 화면으로 돌아오도록 현재 주소를 함께 넘긴다.
 export function LoginLink({ className, children }: { className: string; children: React.ReactNode }) {
   const path = usePathname();
-  return <Link className={className} transitionTypes={slide(path, "/login")} href={path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(path)}`}>{children}</Link>;
+  const query = useSearchParams().toString();
+  const next = query ? `${path}?${query}` : path;
+  const href = path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+  return <Link className={className} transitionTypes={slide(path, "/login")} href={href}>{children}</Link>;
 }
 
 export function LoginGate({ word, title, children }: { word: string; title: string; children: React.ReactNode }) {

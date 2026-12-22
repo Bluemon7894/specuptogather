@@ -48,11 +48,21 @@ export function certificatesIn(text: string) {
 export const matchesMajor = (fields: string[], major: string) =>
   (MAJORS[major] ?? []).some((f) => fields.includes(f));
 export const label = (s: string) => s.replaceAll(".", "·");
-export function daysLeft(end: string): number | null {
-  if (!/^\d{8}$/.test(end)) return null;
-  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-  const target = `${end.slice(0, 4)}-${end.slice(4, 6)}-${end.slice(6)}`;
-  return Math.round((Date.parse(target) - Date.parse(today)) / 86400_000);
+export function dateStamp(value: string): number | null {
+  if (!/^\d{8}$/.test(value)) return null;
+  const date = `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}`;
+  const stamp = Date.parse(date);
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === date ? stamp : null;
+}
+// 한국의 오늘 날짜를 자정(UTC)으로 맞춰 공고의 YYYYMMDD와 비교한다.
+export function todayStamp(now = Date.now()) {
+  const day = 86_400_000;
+  return Math.floor((now + 9 * 3_600_000) / day) * day;
+}
+export function daysLeft(end: string, today = todayStamp()): number | null {
+  const target = dateStamp(end);
+  if (target === null) return null;
+  return (target - today) / 86_400_000;
 }
 export const prettyDate = (d: string) =>
-  /^\d{8}$/.test(d) ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}` : "공고 확인";
+  dateStamp(d) !== null ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}` : "공고 확인";

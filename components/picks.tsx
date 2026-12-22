@@ -15,7 +15,7 @@ import { PageHead } from "./type";
 
 /* 저장한 스펙으로 지금 접수 중인 공고를 추천한다. 결과는 계정에 남아 다시 들어와도 보인다. */
 export function Picks() {
-  const { user, profile } = useAuth(), { data } = useJobs(), router = useRouter();
+  const { user, profile } = useAuth(), { data, failed, retry } = useJobs(), router = useRouter();
   const [picks, setPicks] = useState<Pick | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), [going, setGoing] = useState("");
   useEffect(() => {
     if (!user) return;
@@ -23,34 +23,47 @@ export function Picks() {
   }, [user]);
   const jobs = new Map(data?.jobs.map((j) => [j.id, j]));
   const list = (picks?.picks ?? []).flatMap((p) => { const job = jobs.get(p.jobId); return job && (daysLeft(job.end) ?? 0) >= 0 ? [{ ...p, job }] : []; });
+  const available = isProfileReady(profile);
+  const showResult = available && !busy && !!picks && (list.length > 0 || picks.picks.length === 0);
+  const missing = picks && data && !list.length && picks.picks.length > 0;
 
   async function run() {
+    if (!user) return;
     setBusy(true); setError("");
     try {
       const pick: Pick = await (await postAI("pick", { profile })).json();
       setPicks(pick);
-      await setDoc(doc(db, "users", user!.uid, "documents", "_pick"), { pick, updatedAt: serverTimestamp() }).catch(() => setError("추천은 끝났지만 계정에 저장하지 못했어요."));
+      if (!data || pick.picks.some((entry) => !jobs.has(entry.jobId))) retry();
+      await setDoc(doc(db, "users", user.uid, "documents", "_pick"), { pick, updatedAt: serverTimestamp() }).catch(() => setError("추천은 끝났지만 계정에 저장하지 못했어요."));
     } catch (e) { setError(e instanceof Error ? e.message : "다시 시도해 주세요."); } finally { setBusy(false); }
   }
   async function write(job: (typeof list)[number]["job"]) {
+    if (!user) return;
     setGoing(job.id); setError("");
-    try { await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, end: job.end }); router.push(`/documents/${job.id}`, { transitionTypes: ["documents-next"] }); }
+    try { await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, end: job.end }, user.uid); router.push(`/documents/${job.id}`, { transitionTypes: ["documents-next"] }); }
     catch { setGoing(""); setError("자소서를 만들지 못했어요. 다시 시도해 주세요."); }
   }
 
   return (
     <>
       <PageHead word="PICK" title="스펙에 맞는 공고" />
-      {!isProfileReady(profile) ? (
+      {data?.notice && <p className="mt-5 text-part">{data.notice}</p>}
+      {failed && <div className="mt-5" role="alert">공고 목록을 불러오지 못했어요. <button className="link font-semibold" onClick={retry}>다시 불러오기</button></div>}
+      {!available ? (
         <div className="rise mt-10"><p className="text-xl">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적으면 추천해 드려요.</p><Link href="/profile" className="btn mt-5">스펙 등록하기</Link></div>
       ) : busy ? <div className="mt-14"><Reading>스펙업 AI 엔진이 공고를 등록한 스펙과 견줘 보고 있어요.</Reading></div> : (
         <div className="rise mt-10 flex flex-wrap items-end justify-between gap-6" style={{ "--i": 5 } as React.CSSProperties}>
-          <p className="max-w-3xl text-xl leading-relaxed lg:text-2xl">{picks && (list.length > 0 || !picks.picks.length) ? picks.summary : picks && data ? "추천했던 공고가 모두 마감됐어요. 새로 추천받아 보세요." : <>지금 접수 중인 {data ? `${data.jobs.length.toLocaleString()}건` : "공고"} 가운데 {profile.major} 전공과 적어 둔 경험에 맞는 곳을 이유와 함께 골라 드려요.</>}</p>
+          <p className="max-w-3xl text-xl leading-relaxed lg:text-2xl">
+            {showResult ? picks.summary : missing
+              ? "이전에 추천한 공고가 현재 목록에 없어요. 공고 목록을 새로 불러오거나 다시 추천받아 보세요."
+              : <>지금 접수 중인 {data ? `${data.jobs.length.toLocaleString()}건` : "공고"} 가운데 {profile.major} 전공과 적어 둔 경험에 맞는 곳을 이유와 함께 골라 드려요.</>}
+          </p>
+          {missing && !failed && <button className="link" onClick={retry}>공고 새로고침</button>}
           <button className={`btn shrink-0 ${picks ? "btn-line" : ""}`} onClick={run}>{picks ? "다시 추천받기" : "추천받기"}</button>
         </div>
       )}
       {error && <p className="mt-5 text-lack" role="alert">{error}</p>}
-      {!busy && list.length > 0 && <>
+      {showResult && list.length > 0 && <>
         <ol className="mt-14 border-b-[1.5px] border-ink lg:mt-20">
           {list.map(({ job, fit, reason, gap, check }, i) => (
             <li key={job.id} className="rise grid gap-x-10 gap-y-5 border-t-[1.5px] border-ink py-8 lg:grid-cols-[9rem_1fr_15rem] lg:py-12" style={{ "--i": i * 2 + 5 } as React.CSSProperties}>
@@ -68,7 +81,7 @@ export function Picks() {
         </ol>
         <p className="mt-6 text-sm text-soft">스펙업 AI 엔진이 공고 내용과 저장한 스펙을 보고 고른 참고 추천이에요. 합격 가능성을 뜻하지 않아요.</p>
       </>}
-      {!busy && !!picks?.first?.length && (list.length > 0 || !picks.picks.length) && (
+      {showResult && !!picks.first?.length && (
         <section className="rise mt-16 lg:mt-24" style={{ "--i": 6 } as React.CSSProperties}>
           <h2 className="display text-3xl lg:text-4xl">{picks.picks.length ? "더 준비하면 좋은 것" : "먼저 준비할 것"}</h2>
           <ol className="mt-6 border-b-[1.5px] border-ink">{picks.first.map((x, i) => <li key={i} className="grid gap-x-10 gap-y-2 border-t-[1.5px] border-ink py-6 lg:grid-cols-[19rem_1fr]"><b className="serif text-2xl font-medium">{x.title}</b><p className="text-lg leading-relaxed">{x.detail}</p></li>)}</ol>

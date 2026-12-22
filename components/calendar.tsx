@@ -1,75 +1,63 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { daysLeft } from "@/lib/catalog";
+import { DAY, tasksOf, type PlanEntry } from "@/lib/plan";
 import { dueText } from "@/lib/due";
-import type { SavedDoc } from "@/lib/types";
 import { pull } from "./type";
 
-const DAY = 86400_000, WEEK = ["월", "화", "수", "목", "금", "토", "일"], LANES = 4;
+const WEEK = ["월", "화", "수", "목", "금", "토", "일"], LANES = 4;
 const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
 const TONES = [["#1f45c9", "#ffffff"], ["#ffd54a", "#161a24"], ["#161a24", "#ffffff"], ["#bfd4ff", "#161a24"]];
 const GONE = ["#dcdfe6", "#4a5160"];
-export const ymd = (t: number) => new Date(t).toISOString().slice(0, 10).replaceAll("-", "");
-const stamp = (s = "") => (/^\d{8}$/.test(s) ? Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) : NaN);
+const monthOf = (t: number) => new Date(t).getUTCFullYear() * 12 + new Date(t).getUTCMonth();
 const weekday = (t: number) => (new Date(t).getUTCDay() + 6) % 7;
 const korean = (t: number) => `${new Date(t).getUTCMonth() + 1}월 ${new Date(t).getUTCDate()}일`;
 
-type Task = { at: number; name: string; short: string; doc: SavedDoc; due: boolean; href: string };
-/* 마감일에서 거꾸로 세어 할 일을 놓는다. 이미 지난 날짜의 일은 오늘로 옮기고, 끝낸 일은 뺀다. */
-function tasksOf(d: SavedDoc, today: number): Task[] {
-  const end = stamp(d.end), left = daysLeft(d.end ?? "") ?? -1, href = `/documents/${d.jobId}`;
-  if (Number.isNaN(end) || left > 730) return [];
-  const last: Task = { at: end, name: d.applied ? "접수 마감 (지원했어요)" : "접수 마감", short: "마감", doc: d, due: true, href };
-  if (left < 0 || d.applied) return [last];
-  const at = (n: number) => Math.max(today, end - n * DAY);
-  return [
-    ...(d.letter ? [] : [{ at: at(7), name: "자소서 초안 쓰기", short: "초안", doc: d, due: false, href }]),
-    ...(d.interview ? [] : [{ at: at(3), name: "면접 질문 연습하기", short: "면접", doc: d, due: false, href }]),
-    ...(left > 0 ? [{ at: at(1), name: "지원서 제출하기", short: "제출", doc: d, due: false, href: `/jobs/${d.jobId}` }] : []),
-    last,
-  ];
-}
-
 /* 담은 공고의 달력. 오늘부터 마감일까지 남은 기간을 띠로 잇고, 날짜를 누르면 그날 할 일을 보여 준다. */
-export function Calendar({ list, onDownload }: { list: SavedDoc[]; onDownload: (list: SavedDoc[]) => void }) {
-  const today = Date.parse(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)), now = new Date(today);
-  const month0 = now.getUTCFullYear() * 12 + now.getUTCMonth();
+export function Calendar({ list, today, onDownload }: { list: PlanEntry[]; today: number; onDownload: (list: PlanEntry[]) => void }) {
   const tasks = useMemo(() => list.flatMap((d) => tasksOf(d, today)).sort((a, b) => a.at - b.at || Number(a.due) - Number(b.due)), [list, today]);
-  const [month, setMonth] = useState(month0), [dir, setDir] = useState(1), [picked, setPicked] = useState<number | null>(null);
+  const [dir, setDir] = useState(1), [picked, setPicked] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const upcoming = tasks.filter((t) => t.due && t.at >= today && !t.doc.applied), next = tasks.find((t) => t.at >= today);
+  const upcoming = tasks.filter((t) => t.due && t.doc.stage === "준비 중");
+  const next = tasks.find((t) => t.doc.stage === "준비 중");
   const day = picked ?? next?.at ?? today;
-  const tone = (d: SavedDoc) => (d.applied || (daysLeft(d.end ?? "") ?? 0) < 0 ? GONE : TONES[Math.max(0, list.filter((x) => !x.applied).indexOf(d)) % TONES.length]);
+  const month = monthOf(day);
+  const tone = (d: PlanEntry) => d.stage === "준비 중" ? TONES[list.indexOf(d) % TONES.length] : GONE;
 
   const first = Date.UTC(Math.floor(month / 12), month % 12, 1), lastDay = Date.UTC(Math.floor(month / 12), (month % 12) + 1, 0);
-  const from = first - weekday(first) * DAY, weeks = Math.ceil((lastDay - from) / DAY / 7 + 1 / 7);
+  const from = first - weekday(first) * DAY, weeks = Math.ceil(((lastDay - from) / DAY + 1) / 7);
   const to = from + weeks * 7 * DAY - DAY;
-  // 마감이 가까운 순으로 네 줄까지 고르고, 긴 띠를 위에 놓아 계단처럼 보이게 한다.
-  const all = tasks.filter((t) => t.due).map((t) => ({ t, start: t.at < today || t.doc.applied ? t.at : today, end: t.at })).filter((b) => b.end >= from && b.start <= to);
+  // 준비 중인 공고부터 네 줄을 고르고, 긴 띠를 위에 놓는다.
+  const all = tasks.filter((t) => t.due)
+    .map((t) => ({ t, start: t.doc.stage === "준비 중" ? today : t.at, end: t.at }))
+    .filter((b) => b.end >= from && b.start <= to)
+    .sort((a, b) => Number(b.t.doc.stage === "준비 중") - Number(a.t.doc.stage === "준비 중"));
   const bars = all.slice(0, LANES).sort((a, b) => b.end - b.start - (a.end - a.start)), hidden = all.slice(LANES);
 
-  function turn(to: number) { setDir(to > month ? 1 : -1); setMonth(to); }
+  function turn(to: number) {
+    const firstTask = tasks.find((task) => monthOf(task.at) === to);
+    choose(firstTask?.at ?? Date.UTC(Math.floor(to / 12), to % 12, 1));
+  }
   function choose(t: number, focus = false) {
-    const m = new Date(t).getUTCFullYear() * 12 + new Date(t).getUTCMonth();
-    setPicked(t); if (m !== month) turn(m);
+    setPicked(t);
+    setDir(t > day ? 1 : -1);
     if (focus) requestAnimationFrame(() => requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-day="${t}"]`)?.focus()));
   }
-  const inside = day >= from && day <= to;
-  const here = tasks.filter((t) => t.at === day), after = tasks.find((t) => t.at > day);
+  const here = tasks.filter((t) => t.at === day);
+  const after = tasks.find((t) => t.at > day && t.doc.stage === "준비 중");
 
   return (
     <section className="rise mt-12 lg:mt-20" aria-label="마감 달력" style={{ "--i": 5 } as React.CSSProperties}>
       <p className="serif max-w-4xl text-[1.5rem] leading-snug lg:text-[2.3rem]">{upcoming[0] ? <>{upcoming[0].doc.org}, <span className="whitespace-nowrap text-lamp">{upcoming[0].at === today ? "오늘 마감이에요" : `마감까지 ${(upcoming[0].at - today) / DAY}일 남았어요`}</span></> : "앞으로 마감할 공고가 없어요"}</p>
       <div className="mt-10 grid gap-x-14 gap-y-10 lg:mt-14 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 key={month} className="flex items-end gap-2.5 lg:gap-6" aria-live="polite" aria-label={`${Math.floor(month / 12)}년 ${(month % 12) + 1}월`}>
               <span aria-hidden style={pull(String((month % 12) + 1))} className="turn latin inline-block whitespace-nowrap text-[4.2rem] tabular-nums !leading-[.74] lg:text-[9rem]">{(month % 12) + 1}</span>
               <span aria-hidden className="latin whitespace-nowrap text-[12px] !leading-[1.15] lg:text-2xl">{MONTHS[month % 12]}<br />{Math.floor(month / 12)}</span>
             </h2>
             <div className="flex shrink-0 items-center gap-1.5">
-              {month !== month0 && <button className="min-h-11 px-3 text-[15px] font-semibold underline underline-offset-4" onClick={() => choose(today)}>오늘</button>}
+              {day !== today && <button className="min-h-11 px-2 text-[15px] font-semibold underline underline-offset-4" onClick={() => choose(today)}>오늘</button>}
               {([[-1, "지난달", "M12.5 4 6.5 10l6 6"], [1, "다음 달", "m7.5 4 6 6-6 6"]] as const).map(([n, name, path]) => <button key={n} className="cal-turn" aria-label={name} onClick={() => turn(month + n)}><svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d={path} /></svg></button>)}
             </div>
           </div>
@@ -88,9 +76,13 @@ export function Calendar({ list, onDownload }: { list: SavedDoc[]; onDownload: (
                     {WEEK.map((_, i) => {
                       const t = a + i * DAY, mine = tasks.filter((x) => x.at === t), todo = mine.filter((x) => !x.due), more = hidden.filter((b) => b.end === t).length, out = t < first || t > lastDay;
                       return (
-                        <button key={i} data-day={t} tabIndex={t === (inside ? day : first) ? 0 : -1} aria-pressed={t === day} className={`cal-day ${out ? "is-out" : ""} ${i > 4 ? "is-end" : ""}`} onClick={() => choose(t)} aria-label={`${korean(t)}${t === today ? ", 오늘" : ""}${mine.length ? `, ${mine.map((x) => `${x.doc.org} ${x.name}`).join(", ")}` : ""}`}>
+                        <button key={i} data-day={t} tabIndex={t === day ? 0 : -1} aria-pressed={t === day} className={`cal-day ${out ? "is-out" : ""} ${i > 4 ? "is-end" : ""}`} onClick={() => choose(t)} aria-label={`${korean(t)}${t === today ? ", 오늘" : ""}${mine.length ? `, ${mine.map((x) => `${x.doc.org} ${x.name}`).join(", ")}` : ""}`}>
                           <span className={`cal-num ${t === today ? "is-today" : ""}`}>{new Date(t).getUTCDate()}</span>
-                          <span className="cal-todo">{todo.slice(0, 2).map((x, n) => <span key={n} className="flex items-center gap-1.5"><i style={{ background: tone(x.doc)[0] }} /><span className="hidden truncate lg:inline">{x.short}</span></span>)}{todo.length + more > 2 && <span className="hidden lg:inline">+{todo.length + more - 2}</span>}{more > 0 && todo.length + more <= 2 && <span className="hidden lg:inline">마감 {more}</span>}</span>
+                          <span className="cal-todo">
+                            {todo.slice(0, 2).map((x, n) => <span key={n} className="flex items-center gap-1.5"><i style={{ background: tone(x.doc)[0] }} /><span className="hidden truncate lg:inline">{x.short}</span></span>)}
+                            {todo.length > 2 && <span>+{todo.length - 2}</span>}
+                            {more > 0 && <span className="text-xs text-lamp"><span className="hidden lg:inline">마감 </span>+{more}</span>}
+                          </span>
                         </button>
                       );
                     })}

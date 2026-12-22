@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -13,7 +12,7 @@ const COLOR = { "충족": "text-lamp", "일부 충족": "text-part", "확인 필
 
 export function AnalysisPanel({ job }: { job: { id: string; title: string; org: string; end: string } }) {
   const { user, profile, loading } = useAuth();
-  const router = useRouter();
+  const [unsaved, setUnsaved] = useState(false);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,13 +28,15 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
     return () => { alive = false; };
   }, [user, job.id]);
 
-  async function run() {
+  async function run(retrySave = false) {
+    if (!user) return;
     setBusy(true); setError("");
     try {
-      const result: Analysis = await (await postAI("analyze", { jobId: job.id, profile })).json();
+      const result: Analysis = retrySave && analysis ? analysis : await (await postAI("analyze", { jobId: job.id, profile })).json();
       setAnalysis(result);
-      await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, end: job.end, analysis: result })
-        .catch(() => setError("분석은 끝났지만 계정에 저장하지 못했어요."));
+      setUnsaved(false);
+      await saveDocument({ jobId: job.id, jobTitle: job.title, org: job.org, end: job.end, analysis: result }, user.uid)
+        .catch(() => { setUnsaved(true); setError("분석은 끝났지만 계정에 저장하지 못했어요."); });
     } catch (e) {
       setError(e instanceof Error ? e.message : "다시 시도해 주세요.");
     } finally { setBusy(false); }
@@ -51,8 +52,10 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
           {!analysis && !busy && <p className="mt-2 text-soft">공고 조건과 저장된 스펙을 하나씩 비교해 드려요.</p>}
           {analysis && !busy && <Result key={JSON.stringify(analysis).length} a={analysis} />}
           {busy && <div className="mt-5"><Reading>조건을 하나씩 비교하고 있어요. 30초 정도 걸릴 수 있어요.</Reading></div>}
-          {analysis && !busy && <button className="btn mt-8 w-full" onClick={() => router.push(`/documents/${job.id}`)}>자소서 만들기</button>}
-          <button className={`btn mt-3 w-full ${analysis ? "btn-line" : ""}`} onClick={run} disabled={busy}>{busy ? "비교하는 중" : analysis ? "다시 비교하기" : "AI로 비교하기"}</button>
+          {analysis && !busy && (unsaved
+            ? <button className="btn mt-8 w-full" onClick={() => run(true)}>분석 다시 저장하기</button>
+            : <Link className="btn mt-8 w-full" href={`/documents/${job.id}`}>자소서 쓰기</Link>)}
+          <button className={`btn mt-3 w-full ${analysis ? "btn-line" : ""}`} onClick={() => run()} disabled={busy}>{busy ? "비교하는 중" : analysis ? "다시 비교하기" : "AI로 비교하기"}</button>
         </>}
       {error && <p className="mt-4 text-sm text-lack" role="alert">{error}</p>}
     </div>

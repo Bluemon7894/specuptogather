@@ -1,7 +1,8 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import type { Job, JobDetail, JobsResponse } from "./types";
-import { SAMPLE_JOBS } from "./sample-jobs";
+import { sampleJobs } from "./sample-jobs";
+import { daysLeft, todayStamp } from "./catalog";
 
 const BASE = "https://apis.data.go.kr/1051000/recruitment";
 const PAGE_SIZE = 100;
@@ -93,12 +94,15 @@ const fetchDetail = unstable_cache(
 const openToHighSchool = (j: Job) =>
   j.career !== "경력" && (j.education.length === 0 || j.education.some((e) => /무관|고졸|중졸/.test(e)));
 
-const samples = (notice: string): JobsResponse => ({
-  source: "sample",
-  notice,
-  total: SAMPLE_JOBS.length,
-  jobs: SAMPLE_JOBS.map(({ qualification, preference, process, url, ...job }) => job),
-});
+const samples = (notice: string): JobsResponse => {
+  const jobs = sampleJobs();
+  return {
+    source: "sample",
+    notice,
+    total: jobs.length,
+    jobs: jobs.map(({ qualification, preference, process, url, ...job }) => job),
+  };
+};
 
 export async function getJobs(): Promise<JobsResponse> {
   if (!serviceKey()) {
@@ -112,8 +116,11 @@ export async function getJobs(): Promise<JobsResponse> {
     );
     const unique = new Map<string, Job>();
     for (const job of [first, ...rest].flatMap((p) => p.jobs)) if (job.id) unique.set(job.id, job);
-    const jobs = [...unique.values()].filter(openToHighSchool);
-    return { source: "live", total: jobs.length, jobs };
+    const today = todayStamp();
+    const jobs = [...unique.values()].filter((j) => openToHighSchool(j) && (daysLeft(j.end, today) ?? 0) >= 0);
+    const result: JobsResponse = { source: "live", total: jobs.length, jobs };
+    if (first.total > MAX_PAGES * PAGE_SIZE) result.notice = "채용 공고가 많아 일부 공고만 불러왔어요.";
+    return result;
   } catch (e) {
     console.error("getJobs", e instanceof Error ? e.message : e);
     return samples("채용 API에 연결하지 못해 가상의 예시 공고를 보여드리고 있어요.");
@@ -121,7 +128,7 @@ export async function getJobs(): Promise<JobsResponse> {
 }
 
 export async function getJob(id: string): Promise<JobDetail | null> {
-  if (id.startsWith("sample-")) return SAMPLE_JOBS.find((j) => j.id === id) ?? null;
+  if (id.startsWith("sample-")) return sampleJobs().find((j) => j.id === id) ?? null;
   if (!/^\d{1,12}$/.test(id) || !serviceKey()) return null;
   return fetchDetail(id);
 }

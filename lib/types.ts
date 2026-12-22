@@ -4,9 +4,9 @@ const text = (max: number) => z.string().trim().max(max);
 
 // 생기부를 붙여 넣다 보면 딸려 오는 번호는 저장하기 전에, 그리고 AI에게 보내기 전에 지운다.
 export const scrub = (s: string) => s
-  .replace(/\d{6}\s*[-–]\s*[1-8]\d{6}/g, "(번호 지움)")
+  .replace(/(?<!\d)\d{6}[ \t]*[-–]?[ \t]*[1-8]\d{6}(?!\d)/g, "(번호 지움)")
   .replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/g, "(번호 지움)")
-  .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "(이메일 지움)");
+  .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (email) => email.length < 8 ? "(이메일)" : "(이메일 지움)");
 const clean = (max: number) => text(max).transform(scrub);
 export const RECORD_PARTS = { subjects: "교과 세특", activities: "동아리·봉사·자율", career: "진로 활동", opinion: "행동 특성" } as const;
 export type RecordPart = keyof typeof RECORD_PARTS;
@@ -17,14 +17,14 @@ export const ProfileSchema = z.object({
   major: text(30),
   grade: text(20),
   regions: z.array(text(10)).max(17),
-  certificates: z.array(text(60)).max(30),
-  skills: z.array(text(60)).max(30),
+  certificates: z.array(clean(60)).max(30),
+  skills: z.array(clean(60)).max(30),
   experiences: z
-    .array(z.object({ title: text(100), period: text(50), description: text(1000) }))
+    .array(z.object({ title: clean(100), period: clean(50), description: clean(1000) }))
     .max(10),
-  strengths: text(1000),
+  strengths: clean(1000),
   // 나중에 더한 칸이라, 이 칸 없이 저장된 스펙도 그대로 열리게 기본값을 둔다.
-  awards: z.array(z.object({ title: text(100), date: text(30), description: clean(500) })).max(15).default([]),
+  awards: z.array(z.object({ title: clean(100), date: clean(30), description: clean(500) })).max(15).default([]),
   record: z.object({ subjects: clean(8000), activities: clean(3000), career: clean(3000), opinion: clean(2000) }).default(emptyRecord),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
@@ -101,7 +101,13 @@ export type Pick = z.infer<typeof PickSchema>;
 
 export const AssistSchema = z.object({ message: z.string(), points: z.array(z.string()), suggestion: z.string() });
 export type Assist = z.infer<typeof AssistSchema>;
-export const HelpSchema = z.object({ action: z.enum(["ideas", "write", "polish", "check", "ask"]), section: z.string().max(60), text: z.string().max(3000), note: z.string().max(300) });
+export const HELP_TEXT_MAX = 3000;
+export const HelpSchema = z.object({
+  action: z.enum(["ideas", "write", "polish", "check", "ask"]),
+  section: clean(60),
+  text: clean(HELP_TEXT_MAX),
+  note: clean(300),
+});
 export type Help = z.infer<typeof HelpSchema>;
 
 // 스캔한 생기부를 AI가 읽은 결과
