@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { FirebaseError } from "firebase/app";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { ProfileSchema, type Profile } from "@/lib/types";
@@ -11,20 +12,10 @@ type Ctx = {
   profile: Profile | null;
   loading: boolean;
   error: string;
-  login: () => Promise<void>;
   logout: () => Promise<void>;
   saveProfile: (p: Profile) => Promise<void>;
 };
 const AuthContext = createContext<Ctx | null>(null);
-
-const LOGIN_ERRORS: Record<string, string> = {
-  "auth/popup-closed-by-user": "",
-  "auth/cancelled-popup-request": "",
-  "auth/popup-blocked": "팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.",
-  "auth/unauthorized-domain": "이 주소가 Firebase 승인된 도메인에 없어요. Authentication 설정에 추가해 주세요.",
-  "auth/operation-not-allowed": "Firebase에서 Google 로그인이 아직 켜져 있지 않아요.",
-  "auth/configuration-not-found": "Firebase에서 Authentication을 아직 시작하지 않았어요.",
-};
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -53,21 +44,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const login = useCallback(async () => {
-    setError("");
-    // 카카오톡 안의 브라우저에서는 Google 로그인이 막히므로 기본 브라우저로 연다.
-    if (/KAKAOTALK/i.test(navigator.userAgent)) {
-      location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`;
-      return;
-    }
-    try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    } catch (e) {
-      const code = e instanceof FirebaseError ? e.code : "";
-      setError(LOGIN_ERRORS[code] ?? "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.");
-    }
-  }, []);
-
   const saveProfile = useCallback(async (p: Profile) => {
     if (!auth.currentUser) throw new Error("로그인이 필요해요.");
     const clean = ProfileSchema.parse(p);
@@ -76,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext value={{ user, profile, loading, error, login, logout: () => signOut(auth), saveProfile }}>
+    <AuthContext value={{ user, profile, loading, error, logout: () => signOut(auth), saveProfile }}>
       {children}
     </AuthContext>
   );
@@ -87,16 +63,21 @@ export function useAuth() {
   return ctx;
 }
 
+// 로그인한 뒤 보던 화면으로 돌아오도록 현재 주소를 함께 넘긴다.
+export function LoginLink({ className, children }: { className: string; children: React.ReactNode }) {
+  const path = usePathname();
+  return <Link className={className} href={path === "/" || path === "/login" ? "/login" : `/login?next=${encodeURIComponent(path)}`}>{children}</Link>;
+}
+
 export function LoginGate({ title, children }: { title: string; children: React.ReactNode }) {
-  const { user, loading, login, error } = useAuth();
+  const { user, loading } = useAuth();
   if (loading) return <p className="py-24 text-center text-soft" role="status">불러오는 중이에요…</p>;
   if (user) return children;
   return (
     <div className="card mx-auto my-12 max-w-md p-8 text-center">
       <h1 className="text-xl font-bold">{title}</h1>
-      <p className="mt-2 text-soft">구글 계정으로 로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
-      <button className="btn mt-6 w-full" onClick={login}>Google로 로그인</button>
-      {error && <p className="mt-4 text-sm text-lack" role="alert">{error}</p>}
+      <p className="mt-2 text-soft">로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
+      <LoginLink className="btn mt-6 w-full">로그인하거나 가입하기</LoginLink>
     </div>
   );
 }

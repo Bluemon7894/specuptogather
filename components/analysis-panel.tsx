@@ -6,12 +6,12 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
 import { AnalysisSchema, isProfileReady, type Analysis } from "@/lib/types";
-import { useAuth } from "./auth";
+import { LoginLink, useAuth } from "./auth";
 
 const COLOR = { "충족": "text-met", "일부 충족": "text-part", "확인 필요": "text-part", "부족": "text-lack" } as const;
 
 export function AnalysisPanel({ job }: { job: { id: string; title: string; org: string } }) {
-  const { user, profile, loading, login } = useAuth();
+  const { user, profile, loading } = useAuth();
   const router = useRouter();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +44,7 @@ export function AnalysisPanel({ job }: { job: { id: string; title: string; org: 
     <div className="card p-6">
       <h2 className="text-xl font-bold">내 스펙과 비교</h2>
       {loading ? <p className="mt-3 text-soft">불러오는 중이에요…</p>
-        : !user ? <><p className="mt-2 text-soft">로그인하고 스펙을 등록하면 이 공고에 무엇이 부족한지 알려드려요.</p><button className="btn mt-5 w-full" onClick={login}>Google로 로그인</button></>
+        : !user ? <><p className="mt-2 text-soft">로그인하고 스펙을 등록하면 이 공고에 무엇이 부족한지 알려드려요.</p><LoginLink className="btn mt-5 w-full">로그인하거나 가입하기</LoginLink></>
         : !isProfileReady(profile) ? <><p className="mt-2 text-soft">전공과 함께 자격증, 기술, 경험 중 하나 이상을 적어 주세요.</p><Link className="btn mt-5 w-full" href="/profile">내 스펙 등록하기</Link></>
         : <>
           {!analysis && !busy && <p className="mt-2 text-soft">공고 조건과 저장된 스펙을 하나씩 비교해요.</p>}

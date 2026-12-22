@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "./auth";
+import { LoginLink, useAuth } from "./auth";
 
 const NAV = [["/jobs", "채용 공고"], ["/profile", "내 스펙"], ["/documents", "내 자소서"]] as const;
 
 export function Header() {
   const path = usePathname();
-  const { user, loading, login, logout, error } = useAuth();
+  const { user, loading, logout, error } = useAuth();
   return (
     <header className="no-print sticky top-0 z-50 border-b border-line bg-mist/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-5">
@@ -27,7 +27,7 @@ export function Header() {
           {loading ? null : user ? (
             <button className="min-h-11 px-2 text-sm text-soft hover:text-ink" onClick={logout}>로그아웃</button>
           ) : (
-            <button className="btn btn-sm" onClick={login}>로그인</button>
+            <LoginLink className="btn btn-sm">로그인</LoginLink>
           )}
         </div>
       </div>

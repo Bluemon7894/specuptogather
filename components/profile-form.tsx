@@ -5,10 +5,15 @@ import { useAuth } from "./auth";
 import { CERT_SUGGESTIONS, MAJOR_NAMES, REGIONS } from "@/lib/catalog";
 import { emptyProfile, type Profile } from "@/lib/types";
 
+// 쉼표로 여러 개를 적어도 되고, 중복은 한 번만 남긴다.
+const mergeTags = (values: string[], text: string) =>
+  [...new Set([...values, ...text.split(",").map((s) => s.trim().slice(0, 60)).filter(Boolean)])].slice(0, 30);
+
 export function ProfileForm() {
   const { profile, saveProfile } = useAuth();
   const [form, setForm] = useState<Profile>(profile ?? emptyProfile);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [drafts, setDrafts] = useState({ certificates: "", skills: "" });
   useEffect(() => { if (profile) setForm(profile); }, [profile]);
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => { setForm((f) => ({ ...f, [k]: v })); setState("idle"); };
   const setExp = (i: number, patch: Partial<Profile["experiences"][number]>) =>
@@ -18,7 +23,9 @@ export function ProfileForm() {
     e.preventDefault();
     setState("saving");
     try {
-      await saveProfile({ ...form, experiences: form.experiences.filter((x) => x.title.trim() || x.description.trim()) });
+      // Enter를 누르지 않고 입력칸에 남겨 둔 내용도 함께 저장한다.
+      await saveProfile({ ...form, certificates: mergeTags(form.certificates, drafts.certificates), skills: mergeTags(form.skills, drafts.skills), experiences: form.experiences.filter((x) => x.title.trim() || x.description.trim()) });
+      setDrafts({ certificates: "", skills: "" });
       setState("saved");
     } catch { setState("error"); }
   }
@@ -41,8 +48,8 @@ export function ProfileForm() {
                 className={`min-h-11 rounded-lg border px-3.5 ${on ? "border-cobalt bg-cobalt font-bold text-white" : "border-line bg-white"}`}>{r}</button>); })}
           </div>
         </fieldset>
-        <Tags name="자격증" hint="예: 전기기능사" values={form.certificates} onChange={(v) => set("certificates", v)} suggestions={CERT_SUGGESTIONS} />
-        <Tags name="다룰 수 있는 기술·장비" hint="예: AutoCAD, 납땜, Python" values={form.skills} onChange={(v) => set("skills", v)} />
+        <Tags name="자격증" hint="예: 전기기능사" values={form.certificates} onChange={(v) => set("certificates", v)} text={drafts.certificates} setText={(t) => { setDrafts((d) => ({ ...d, certificates: t })); setState("idle"); }} suggestions={CERT_SUGGESTIONS} />
+        <Tags name="다룰 수 있는 기술·장비" hint="예: AutoCAD, 납땜, Python" values={form.skills} onChange={(v) => set("skills", v)} text={drafts.skills} setText={(t) => { setDrafts((d) => ({ ...d, skills: t })); setState("idle"); }} />
       </section>
       <section className="card mt-5 p-6">
         <h2 className="text-lg font-bold">실습·프로젝트·활동 경험</h2>
@@ -77,18 +84,16 @@ export function ProfileForm() {
 function Pick({ name, value, onChange, options, placeholder, required }: { name: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; required?: boolean }) {
   return <label><span className="mb-1 block text-sm font-semibold">{name}</span><select className="field" required={required} value={value} onChange={(e) => onChange(e.target.value)}>{placeholder && <option value="" disabled>{placeholder}</option>}{options.map((o) => <option key={o}>{o}</option>)}</select></label>;
 }
-function Tags({ name, hint, values, onChange, suggestions }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; suggestions?: string[] }) {
-  const [text, setText] = useState("");
+function Tags({ name, hint, values, onChange, text, setText, suggestions }: { name: string; hint: string; values: string[]; onChange: (v: string[]) => void; text: string; setText: (t: string) => void; suggestions?: string[] }) {
   const id = suggestions ? "cert-list" : undefined;
   const add = () => {
-    const next = text.split(",").map((s) => s.trim().slice(0, 60)).filter(Boolean);
-    if (next.length) onChange([...new Set([...values, ...next])].slice(0, 30));
+    onChange(mergeTags(values, text));
     setText("");
   };
   return (
     <div>
       <label><span className="mb-1 block text-sm font-semibold">{name}</span>
-        <span className="flex gap-2"><input className="field" list={id} value={text} placeholder={hint} onChange={(e) => setText(e.target.value)} onBlur={add}
+        <span className="flex gap-2"><input className="field" list={id} value={text} placeholder={hint} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} /></span></label>
       {suggestions && <datalist id={id}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
       <p className="mt-1 text-sm text-soft">입력하고 Enter를 누르면 추가돼요.</p>
