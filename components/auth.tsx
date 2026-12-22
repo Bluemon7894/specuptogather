@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (auth.currentUser?.uid === next.uid && parsed.success) setProfile(parsed.data);
             setError("");
           } catch {
-            setError("저장된 스펙을 불러오지 못했어요. 인터넷 연결이나 Firestore 설정을 확인해 주세요.");
+            setError("저장된 스펙을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
           }
         }
         setLoading(false);
@@ -78,7 +78,7 @@ export function LoginGate({ word, title, children }: { word: string; title: stri
   return (
     <div>
       <PageHead word={word} title={title} />
-      <p className="rise mt-7 text-lg text-soft">로그인하면 스펙과 자소서가 내 계정에만 저장돼요.</p>
+      <p className="rise mt-7 text-lg text-soft">로그인하면 스펙과 자소서를 당신의 계정에 안전하게 보관해 드려요.</p>
       <LoginLink className="btn rise mt-7">로그인하거나 가입하기</LoginLink>
     </div>
   );

@@ -16,8 +16,8 @@ const ERRORS: Record<string, string> = {
   "auth/weak-password": "비밀번호가 너무 쉬워요. 더 길게 만들어 주세요.",
   "auth/too-many-requests": "시도가 너무 많았어요. 잠시 후 다시 해 주세요.",
   "auth/network-request-failed": "인터넷 연결을 확인해 주세요.",
-  "auth/operation-not-allowed": "Firebase에서 이메일 로그인이 아직 켜져 있지 않아요.",
-  "auth/configuration-not-found": "Firebase에서 로그인 기능이 아직 켜져 있지 않아요.",
+  "auth/operation-not-allowed": "지금은 이메일로 로그인할 수 없어요. 잠시 후 다시 시도해 주세요.",
+  "auth/configuration-not-found": "지금은 로그인할 수 없어요. 잠시 후 다시 시도해 주세요.",
 };
 const message = (e: unknown) =>
   ERRORS[e instanceof FirebaseError ? e.code : ""] ?? "처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
@@ -65,7 +65,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="grid w-full items-end gap-x-20 gap-y-10 lg:grid-cols-[1fr_24rem]">
-      <PageHead key={mode} size="text-[14.4vw] lg:text-[10vw]" word={signup ? "SIGN UP" : "LOG IN"} title={signup ? "회원가입" : "로그인"} />
+      <PageHead key={mode} size="text-[14.4vw] lg:text-[10vw]" word={signup ? "SIGN UP" : "LOG IN"} title={signup ? "만나서 반가워요" : "다시 만나서 반가워요"} />
       <div className="rise">
       <label className="mt-7 block"><span className="label">이메일</span>
         <input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>

@@ -41,7 +41,7 @@ function JobRows({ jobs, major }: { jobs: Job[]; major?: string }) {
             <span className="day whitespace-nowrap font-letter text-[3.2rem] leading-none tracking-[-0.06em] lg:text-[4.8rem]">{[...(SHORT[dueText(j.end)] ?? dueText(j.end))].map((c, n) => <span key={n} style={{ "--n": n } as React.CSSProperties}>{c}</span>)}</span>
             <span className="min-w-0">
               <ViewTransition name={`job-${j.id}`} share="title" default="none"><span className="serif line-clamp-3 text-[1.55rem] leading-snug lg:text-[2.3rem] lg:leading-[1.22]">{j.title}</span></ViewTransition>
-              <span className="mt-1.5 block text-soft">{j.org}{major && matchesMajor(j.fields, major) && <span className="font-semibold text-lamp"> · 내 전공</span>}</span>
+              <span className="mt-1.5 block text-soft">{j.org}{major && matchesMajor(j.fields, major) && <span className="font-semibold text-lamp"> · 전공 일치</span>}</span>
             </span>
             <span className="text-[15px] text-soft lg:text-right">
               {j.regions.slice(0, 3).join(", ")}{j.regions.length > 3 && ` 외 ${j.regions.length - 3}곳`} · {j.hireTypes.join(", ")}{j.headcount ? ` · ${j.headcount}명` : ""}
@@ -116,7 +116,7 @@ export function JobsBoard() {
 
   return (
     <div className="wrap clip relative z-0 pb-36 pt-24 lg:pt-32">
-      <PageHead word="JOBS" title="고졸 신입이 지원하는 공공기관 공고" />
+      <PageHead word="JOBS" title="당신이 지원할 수 있는 공공기관 공고" />
       <div className="rise relative z-20 mt-12 grid grid-cols-3 gap-x-6 gap-y-6 lg:mt-20 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-x-12" style={{ "--i": 6 } as React.CSSProperties}>
         <label className="col-span-3 lg:col-span-1"><span className="label">검색</span><input className="field" type="search" placeholder="기관명이나 공고 제목" value={filter.q} onChange={(e) => set({ q: e.target.value })} /></label>
         <Picker name="전공" multi all="전체" value={filter.majors} onChange={(v) => set({ majors: v })} options={MAJOR_NAMES} />

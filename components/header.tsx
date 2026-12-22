@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { LoginLink, useAuth } from "./auth";
 import { slide } from "./page-flow";
 
-const NAV = [["/jobs", "공고"], ["/profile", "내 스펙"], ["/documents", "자소서"]] as const;
+const NAV = [["/jobs", "공고"], ["/profile", "내 스펙"], ["/pick", "추천"], ["/documents", "자소서"]] as const;
 
 export function Header() {
   const path = usePathname();
@@ -24,8 +24,8 @@ export function Header() {
   return (
     <header className="site-header no-print fixed inset-x-0 top-0 z-50">
       <div className="wrap flex h-16 items-center justify-between lg:h-20">
-        <Link href="/" className="flex min-h-11 items-center font-letter text-lg font-bold tracking-[-0.06em] lg:text-2xl">스펙업투게더</Link>
-        <nav aria-label="주요 메뉴" className="flex gap-3.5 text-[15px] sm:gap-8 lg:text-[17px]">
+        <Link href="/" className="flex min-h-11 items-center font-letter text-[17px] font-bold min-[400px]:text-lg tracking-[-0.06em] lg:text-2xl">스펙업투게더</Link>
+        <nav aria-label="주요 메뉴" className="flex gap-2.5 text-[14px] min-[400px]:gap-3.5 min-[400px]:text-[15px] sm:gap-8 lg:text-[17px]">
           {NAV.map(([href, name]) => <Link key={href} href={href} transitionTypes={slide(path, href)} aria-current={path.startsWith(href) ? "page" : undefined} className={item(path.startsWith(href))}>{name}</Link>)}
           {loading ? <span className={`${item(false)} opacity-0`} aria-hidden>로그인</span> : user
             ? <button className={item(false)} onClick={logout}>로그아웃</button>

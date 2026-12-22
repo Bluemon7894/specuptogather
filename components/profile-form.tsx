@@ -41,7 +41,7 @@ export function ProfileForm() {
   return (
     <>
     <form onSubmit={submit} className="lg:w-[53%]">
-      <PageHead word="SPEC" title="내 스펙" />
+      <PageHead word="SPEC" title="당신의 스펙을 알려 주세요" />
       <p className="rise mt-5 max-w-lg text-soft" style={{ "--i": 4 } as React.CSSProperties}>AI 분석을 누르면 여기 적은 내용이 구글 제미나이로 전송돼요. 구글이 내용을 확인하거나 서비스 개선에 쓸 수 있으니 이름, 연락처, 주민등록번호는 적지 마세요.</p>
       {!profile && <button type="button" className="btn btn-line btn-sm rise mt-6" onClick={() => { setForm(SAMPLE_PROFILE); setState("idle"); }}>가상의 예시로 채워 보기</button>}
       <section className="rise mt-14 space-y-11" style={{ "--i": 6 } as React.CSSProperties}>
@@ -71,7 +71,7 @@ export function ProfileForm() {
                 <label><span className="label">활동 이름</span><input className="field" maxLength={100} value={x.title} onChange={(e) => setExp(i, { title: e.target.value })} placeholder="예: 스마트 조명 제작 프로젝트" /></label>
                 <label><span className="label">기간</span><input className="field" maxLength={50} value={x.period} onChange={(e) => setExp(i, { period: e.target.value })} placeholder="예: 2026년 3~6월" /></label>
               </div>
-              <label className="block"><span className="label">내가 한 일과 결과</span><textarea className="field" rows={4} maxLength={1000} value={x.description} onChange={(e) => setExp(i, { description: e.target.value })} /></label>
+              <label className="block"><span className="label">맡은 일과 결과</span><textarea className="field" rows={4} maxLength={1000} value={x.description} onChange={(e) => setExp(i, { description: e.target.value })} /></label>
               <button type="button" className="min-h-11 text-sm text-lack" onClick={() => set("experiences", form.experiences.filter((_, n) => n !== i))}>이 경험 삭제</button>
             </div>
           ))}
@@ -79,13 +79,13 @@ export function ProfileForm() {
         {form.experiences.length < 10 && <button type="button" className="btn btn-line btn-sm mt-4" onClick={() => set("experiences", [...form.experiences, { title: "", period: "", description: "" }])}>경험 추가</button>}
       </section>
       <section className="mt-24">
-        <label><span className="display block text-3xl lg:text-4xl">나의 강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
+        <label><span className="display block text-3xl lg:text-4xl">당신의 강점과 일하는 방식</span><textarea className="field mt-3" rows={3} maxLength={1000} value={form.strengths} onChange={(e) => set("strengths", e.target.value)} placeholder="예: 작업 전에 순서를 적어 두고 확인하는 편이에요." /></label>
       </section>
-      <div className="sticky bottom-0 z-10 mt-14 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink bg-(--page) py-4">
+      <div className="save-bar sticky bottom-0 z-10 mt-14 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink bg-(--page) py-4">
         <button className="btn" disabled={state === "saving"}>{state === "saving" ? "저장하는 중" : "스펙 저장하기"}</button>
         <p aria-live="polite">
-          {state === "saved" && <>저장했어요. <Link href="/jobs" className="font-semibold text-lamp underline underline-offset-4">맞는 공고 보기</Link></>}
-          {state === "error" && <span className="text-lack">저장하지 못했어요. 인터넷 연결이나 Firestore 규칙을 확인해 주세요.</span>}
+          {state === "saved" && <>저장했어요. <Link href="/pick" transitionTypes={["pick-next"]} className="font-semibold text-lamp underline underline-offset-4">이 스펙으로 공고 추천받기</Link></>}
+          {state === "error" && <span className="text-lack">저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</span>}
         </p>
       </div>
     </form>

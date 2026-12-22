@@ -30,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <p className="rise text-lg lg:text-xl">{job.org}</p>
             <ViewTransition name={`job-${job.id}`} share="title" default="none"><h1 className="display mt-2 text-[clamp(2rem,4.6vw,4.6rem)]">{job.title}</h1></ViewTransition>
           </div>
-          <div className="rise flex flex-wrap gap-3" style={{ "--i": 6 } as React.CSSProperties}><a href="#compare" className="btn">내 스펙과 비교</a><KeepButton job={{ id: job.id, title: job.title, org: job.org, end: job.end }} /></div>
+          <div className="rise flex flex-wrap gap-3" style={{ "--i": 6 } as React.CSSProperties}><a href="#compare" className="btn">나와 맞는지 비교하기</a><KeepButton job={{ id: job.id, title: job.title, org: job.org, end: job.end }} /></div>
         </div>
       </header>
       <div className="wrap grid items-start gap-x-20 gap-y-20 pb-40 pt-10 lg:grid-cols-[1fr_30rem] lg:pt-20">

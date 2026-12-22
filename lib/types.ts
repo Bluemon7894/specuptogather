@@ -73,6 +73,17 @@ export const InterviewSchema = z.object({
 });
 export type Interview = z.infer<typeof InterviewSchema>;
 
+export const PickSchema = z.object({
+  summary: z.string(),
+  picks: z.array(z.object({ jobId: z.string(), fit: z.enum(["잘 맞아요", "도전해 볼 만해요"]), reason: z.string(), check: z.string() })),
+});
+export type Pick = z.infer<typeof PickSchema>;
+
+export const AssistSchema = z.object({ message: z.string(), points: z.array(z.string()), suggestion: z.string() });
+export type Assist = z.infer<typeof AssistSchema>;
+export const HelpSchema = z.object({ action: z.enum(["ideas", "write", "polish", "check", "ask"]), section: z.string().max(60), text: z.string().max(3000), note: z.string().max(300) });
+export type Help = z.infer<typeof HelpSchema>;
+
 export type SavedDoc = {
   jobId: string;
   jobTitle: string;

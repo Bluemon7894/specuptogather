@@ -13,7 +13,7 @@ const display = Hahmlet({ variable: "--font-hahmlet", preload: false, display: "
 const latin = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], display: "swap" });
 export const metadata: Metadata = {
   title: { default: "스펙업투게더 | 직업계고 취업 준비", template: "%s | 스펙업투게더" },
-  description: "공공기관 채용 공고를 전공에 맞게 찾고, 내 스펙과 비교해 자소서 초안까지 준비하세요.",
+  description: "직업계고 학생이 전공에 맞는 공공기관 공고를 찾고, 부족한 조건을 확인하고, 자소서까지 준비하도록 도와드려요.",
 };
 export const viewport: Viewport = { themeColor: "#f5f6f8" };
 

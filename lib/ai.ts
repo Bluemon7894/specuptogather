@@ -2,9 +2,10 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AnalysisSchema, InterviewSchema, ProfileSchema, type Analysis, type JobDetail, type Profile } from "./types";
+import { AnalysisSchema, AssistSchema, HelpSchema, InterviewSchema, PickSchema, ProfileSchema, type Help, type Pick, type Analysis, type JobDetail, type Profile } from "./types";
 import { askGemini, streamGemini } from "./gemini";
-import { getJob } from "./jobs";
+import { daysLeft, matchesMajor } from "./catalog";
+import { getJob, getJobs } from "./jobs";
 import { HttpError, consumeQuota, requireUser } from "./server-auth";
 
 const MODEL = "claude-opus-5-6";
@@ -22,9 +23,10 @@ const Body = z.object({
   profile: ProfileSchema,
   gaps: z.array(z.string().max(300)).max(20).optional(),
   letter: z.string().max(8000).optional(),
+  help: HelpSchema.optional(),
 });
 
-export async function prepare(req: Request) {
+async function enter(req: Request) {
   const user = await requireUser(req);
   if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
     throw new HttpError(503, "AI 키가 아직 설정되지 않았어요. GEMINI_API_KEY를 등록해 주세요.");
@@ -32,12 +34,25 @@ export async function prepare(req: Request) {
   // 시연 계정을 적어 두면 그 계정만 AI를 쓸 수 있다.
   const demo = (process.env.AI_DEMO_EMAILS ?? "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
   if (demo.length && !demo.includes(user.email.toLowerCase())) throw new HttpError(403, "지금은 시연용 계정만 AI를 쓸 수 있어요.");
+  return user;
+}
+const bad = () => new HttpError(400, "입력 내용을 확인해 주세요.");
+
+export async function prepare(req: Request, needHelp = false) {
+  const user = await enter(req);
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) throw new HttpError(400, "입력 내용을 확인해 주세요.");
+  if (!parsed.success || (needHelp && !parsed.data.help)) throw bad();
   const job = await getJob(parsed.data.jobId);
   if (!job) throw new HttpError(404, "공고를 찾을 수 없어요.");
   await consumeQuota(user);
   return { ...parsed.data, job };
+}
+export async function prepareUser(req: Request) {
+  const user = await enter(req);
+  const parsed = z.object({ profile: ProfileSchema }).safeParse(await req.json().catch(() => null));
+  if (!parsed.success || !parsed.data.profile.major) throw bad();
+  await consumeQuota(user);
+  return parsed.data;
 }
 
 const context = (job: JobDetail, profile: Profile) =>
@@ -96,6 +111,52 @@ async function structured<T extends z.ZodType>(schema: T, input: string): Promis
 
 export const analyze = async (job: JobDetail, profile: Profile) => tidy(await structured(AnalysisSchema, analysisPrompt(job, profile)));
 export const interview = (job: JobDetail, profile: Profile, letter = "") => structured(InterviewSchema, interviewPrompt(job, profile, letter));
+
+// 전공, 지역, 고용 형태로 후보를 좁힌 뒤 공고 원문까지 읽혀서 고르게 한다. 목록에 없는 공고는 추천할 수 없다.
+export async function pick(profile: Profile): Promise<Pick> {
+  const { jobs } = await getJobs();
+  const near = (j: { regions: string[] }) => !profile.regions.length || j.regions.some((r) => r === "전국" || profile.regions.some((p) => r.includes(p)));
+  const score = (j: (typeof jobs)[number]) => (matchesMajor(j.fields, profile.major) ? 6 - Math.min(j.fields.length, 4) * 0.5 : 0) + (near(j) ? 3 : 0) + (j.hireTypes.some((h) => /정규|무기|인턴/.test(h)) ? 1.5 : 0) + (j.career === "신입" ? 1 : 0) + ((daysLeft(j.end) ?? 0) >= 2 ? 1 : -1);
+  const short = jobs.filter((j) => (daysLeft(j.end) ?? 0) >= 0 && matchesMajor(j.fields, profile.major)).sort((a, b) => score(b) - score(a)).slice(0, 10);
+  if (!short.length) throw new HttpError(404, "지금은 전공에 맞는 공고가 없어요. 공고 목록에서 전공을 넓혀 보세요.");
+  const details = (await Promise.all(short.map((j) => getJob(j.id).catch(() => null)))).map((d, i) => {
+    const j = short[i];
+    return { jobId: j.id, title: j.title, org: j.org, fields: j.fields, regions: j.regions, hireTypes: j.hireTypes, career: j.career, headcount: j.headcount, daysLeft: daysLeft(j.end), qualification: d?.qualification.slice(0, 1200) ?? "", preference: d?.preference.slice(0, 600) ?? "" };
+  });
+  const found = await structured(PickSchema, `<job>\n${JSON.stringify(details, null, 1)}\n</job>\n<profile>\n${JSON.stringify(profile, null, 1)}\n</profile>
+
+위 공고 가운데 이 학생이 지원하기 좋은 것을 좋은 순서로 최대 4개 골라 주세요.
+- 장애인, 보훈대상자, 경력자만 뽑는 공고처럼 학생이 지원할 수 없거나 자격이 맞는지 알 수 없는 제한 채용은 고르지 마세요.
+- 전공과 경험이 직무에 이어지는지를 가장 크게 보고, 그다음 희망 지역, 고용 안정성, 남은 준비 기간을 보세요.
+- jobId: 위 목록에 있는 값 그대로.
+- fit: 필수 조건이 대체로 맞으면 "잘 맞아요", 채울 것이 있으면 "도전해 볼 만해요".
+- reason: 학생이 적은 자격증이나 경험을 하나 이상 짚어 두 문장 이내. "합격할 수 있다"고 말하지 마세요.
+- check: 지원 전에 공고 원문에서 확인할 것 한 문장.
+- summary: 왜 이렇게 골랐는지 두 문장 이내.`);
+  const known = new Set(short.map((j) => j.id));
+  const picks = found.picks.filter((p, i, all) => known.has(p.jobId) && all.findIndex((x) => x.jobId === p.jobId) === i).slice(0, 4);
+  if (!picks.length) throw new HttpError(404, "지금은 자신 있게 추천할 공고가 없어요. 공고 목록에서 조건을 넓혀 보세요.");
+  return { ...found, picks };
+}
+
+const TASKS: Record<Help["action"], string> = {
+  ideas: "학생이 이 항목에 쓸 이야기를 떠올리도록 도와주세요. points에 학생의 경험이나 공고 직무를 구체적으로 짚은 질문 3개를 넣고, suggestion은 빈 문자열로 두세요.",
+  write: "학생이 적은 경험으로 이 항목을 써 주세요. 이미 쓴 글이 있으면 그 뒤에 자연스럽게 이어질 글만 쓰세요. suggestion에 글을, points에는 학생이 직접 확인하거나 채워야 할 것을 최대 2개 넣으세요. 새 글은 350~500자, 이어 쓰는 글은 150~300자로 하세요.",
+  polish: "학생이 쓴 글의 내용과 말투를 지키면서 문장을 다듬어 주세요. suggestion에 다듬은 전체 글을, points에는 무엇을 왜 바꿨는지 최대 3개 넣으세요.",
+  check: "학생이 쓴 글을 점검해 주세요. points에 고칠 점을 최대 4개, 글의 어느 부분인지 짚어서 넣으세요. 블라인드 채용에서 쓰면 안 되는 학교명, 출신 지역, 나이, 성별, 가족관계가 있으면 가장 먼저 알려 주세요. suggestion은 빈 문자열로 두세요.",
+  ask: "<note>는 학생이 이 항목에 대해 부탁한 말입니다. 자기소개서를 고치거나 쓰는 부탁이면 들어주고, 결과 글 전체를 suggestion에 넣으세요. 글이 필요 없는 질문이면 message와 points로 답하고 suggestion은 빈 문자열로 두세요. 자기소개서와 관계없는 부탁이면 도울 수 없다고 message에 짧게 답하세요.",
+};
+// 자소서 한 항목을 함께 쓴다.
+export const assist = (job: JobDetail, profile: Profile, help: Help) => structured(AssistSchema, `${context(job, profile)}
+<section>${help.section}</section>
+<letter>\n${help.text}\n</letter>
+<note>${help.note}</note>
+
+공공기관 자기소개서의 한 항목을 학생과 함께 쓰는 중입니다. ${TASKS[help.action]}
+- message: 학생에게 건네는 한 문장.
+- 글에는 학생이 적지 않은 경험이나 수치를 지어내지 말고, 꼭 필요하면 [구체적인 내용]처럼 대괄호로 남기세요.
+- 학교명, 출신 지역, 나이, 성별, 가족관계는 글에 쓰지 마세요.
+- suggestion에는 제목이나 "##" 없이 본문만 쓰세요.`);
 
 export async function writeLetter(job: JobDetail, profile: Profile, gaps: string[] = []): Promise<ReadableStream<Uint8Array>> {
   if (process.env.GEMINI_API_KEY) return streamGemini({ system: RULES, input: letterPrompt(job, profile, gaps) });
