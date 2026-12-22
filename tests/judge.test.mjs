@@ -110,3 +110,15 @@ test("기관 사진은 이름이 똑같은 기관에만 나온다", () => {
   for (const org of ["한전KDN", "서울대학교병원", "경북대학교치과병원", ""]) assert.equal(orgPhoto({ org }), undefined, org);
   for (const file of readdirSync("public/orgs").map((f) => f.replace(/(-s)?\.webp$/, ""))) assert.ok(existsSync(`public/orgs/${file}.webp`) && existsSync(`public/orgs/${file}-s.webp`), file);
 });
+
+test("우대 자격증을 AI가 필수라고 해도 점수를 깎지 않는다", () => {
+  const who = { certificates: ["전자캐드기능사"], experiences: practice };
+  const crane = [{ name: "천장크레인운전기능사", kind: "필수", status: "부족", reason: "" }];
+  const run = (qualification, preference) => judge(generous({ relatedCertificates: ["전자캐드기능사"], score: 72, requirements: crane }), student(who), post({ qualification, preference }));
+  const real = run("결격사유가 없는 자, 채용예정일부터 근무가 가능한 자", "천장크레인운전기능사 자격 보유자 5% 가산");
+  assert.equal(real.requirements[0].kind, "우대"); assert.equal(real.score, 72);
+  assert.equal(run("1종 보통 운전면허 소지자", "천장크레인운전기능사 우대").score, 72, "다른 자격이 필수인 공고");
+  assert.equal(run("천장크레인운전기능사 소지자", "").score, 35, "정말 필수이면 그대로 깎는다");
+  assert.equal(run("관련 분야 기능사 이상 소지자", "").score, 35, "이름 없이 요구해도 그대로 깎는다");
+  assert.equal(run("", "").score, 35, "원문이 없으면 AI의 판단을 바꾸지 않는다");
+});

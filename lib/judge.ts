@@ -28,11 +28,21 @@ const quoted = (quote: string, profile: Profile) => { const q = quote.replace(/[
 // AI가 놓쳐도 공고에 기술 자격 이름이 나오면 자격증을 보는 공고로 친다.
 const asks = (said: boolean, post: Post) => said || /기능사|산업기사|기술사|자격증/.test(post.qualification + post.preference);
 
+// AI가 우대 자격증을 필수로 잘못 읽을 때가 있다. 지원 자격 원문에 없는 자격증은 우대로 돌려, 없는 조건 때문에 점수가 깎이지 않게 한다.
+const LICENCE = /면허|자격증|기능사|기사|기능장|기술사/;
+const demanded = (name: string, post: Post) => {
+  if (!LICENCE.test(name) || !post.qualification.trim()) return true;
+  if (!LICENCE.test(post.qualification)) return false;
+  const text = (t: string) => t.replace(/\s/g, ""), exact = name.match(/[가-힣]{2,}(기능사|기사|기능장|기술사)/)?.[0];
+  return !exact || !text(post.preference).includes(exact) || text(post.qualification).includes(exact);
+};
+
 export type Verdict = NonNullable<Analysis["verdict"]>;
 type Raw = Omit<Analysis, "verdict" | "limits"> & { relatedCertificates: string[]; relatedExperiences: string[]; recordQuote: string; certificateAsked: boolean };
 
 export function judge({ relatedCertificates, relatedExperiences, recordQuote, certificateAsked, ...a }: Raw, profile: Profile, post: Post): Analysis {
-  const must = a.requirements.filter((r) => r.kind === "필수"), count = (s: string) => must.filter((r) => r.status === s).length;
+  const requirements = a.requirements.map((r) => r.kind === "필수" && !demanded(r.name, post) ? { ...r, kind: "우대" as const } : r);
+  const must = requirements.filter((r) => r.kind === "필수"), count = (s: string) => must.filter((r) => r.status === s).length;
   const certs = held(relatedCertificates, profile, post.fields).length, worked = experienced(relatedExperiences, profile), asked = asks(certificateAsked, post), noted = quoted(recordQuote, profile);
   const caps: [boolean, number, string][] = [
     [count("부족") >= 2, 20, `필수 조건 ${count("부족")}개를 채우지 못했어요.`],
@@ -50,7 +60,7 @@ export function judge({ relatedCertificates, relatedExperiences, recordQuote, ce
   const hit = caps.filter(([on]) => on);
   const score = Math.min(Math.max(0, Math.min(100, Math.round(a.score))), ...hit.map(([, cap]) => cap));
   const verdict: Verdict = score >= 70 ? "지원해 볼 만해요" : score >= 45 ? "보완이 먼저예요" : "지금은 어려워요";
-  return { ...a, score, verdict, limits: hit.map(([, , why]) => why) };
+  return { ...a, requirements, score, verdict, limits: hit.map(([, , why]) => why) };
 }
 
 // 학생이 정말 못 채울 수 있는 조건. 연령, 병역, 결격사유, 근무 가능일만 적힌 공고에는 하나도 나오지 않는다.
