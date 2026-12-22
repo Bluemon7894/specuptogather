@@ -78,8 +78,10 @@ function Result({ a }: { a: Analysis }) {
   return (
     <div className="mt-4">
       <div className="flex items-end gap-5"><span className="turn display text-[11rem] !leading-none text-lamp"><CountUp to={a.score} /></span><p className="pb-5 text-lg font-semibold">100점 만점<br />조건 일치도</p></div>
-      <p className="mt-4 text-sm text-soft">합격 확률이 아니라 AI가 본 참고 점수예요.</p>
-      <p className="mt-5 text-lg">{a.summary}</p>
+      {a.verdict && <p className={`serif mt-5 text-[2rem] leading-tight ${a.verdict === "지금은 어려워요" ? "text-lack" : a.verdict === "보완이 먼저예요" ? "text-part" : "text-lamp"}`}>{a.verdict}</p>}
+      <p className="mt-4 text-lg">{a.summary}</p>
+      {!!a.limits?.length && <><h3 className="mt-8 text-xl font-semibold">점수를 낮춘 이유</h3><ul className="mt-1 list-disc pl-5">{a.limits.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      <p className="mt-5 text-sm text-soft">다른 지원자와 견준다고 보고 일부러 냉정하게 매긴 점수예요. 합격 확률은 아니에요.</p>
       <ul className="mt-8">
         {a.requirements.map((r, i) => (
           <li key={i} className="rise border-t border-line py-4" style={{ "--i": i + 3 } as React.CSSProperties}>
@@ -88,8 +90,8 @@ function Result({ a }: { a: Analysis }) {
           </li>
         ))}
       </ul>
-      <h3 className="mt-8 text-xl font-semibold">강조할 점</h3>
-      <ul className="mt-1 list-disc pl-5">{a.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul>
+      <h3 className="mt-8 text-xl font-semibold">내세울 수 있는 점</h3>
+      {a.strengths.length ? <ul className="mt-1 list-disc pl-5">{a.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul> : <p className="mt-1 text-soft">이 공고에서 내세울 만한 것은 아직 없어요.</p>}
       <h3 className="mt-8 text-xl font-semibold">지금부터 할 일</h3>
       <ul className="mt-2 space-y-3">{a.actions.map((x, i) => <li key={i}><p className="font-semibold">{x.title} <span className="ml-1 font-normal text-lamp">{x.when}</span></p><p className="text-sm text-soft">{x.detail}</p></li>)}</ul>
     </div>

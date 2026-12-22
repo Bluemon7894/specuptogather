@@ -65,6 +65,9 @@ export const AnalysisSchema = z.object({
   ),
   strengths: z.array(z.string()),
   actions: z.array(z.object({ title: z.string(), detail: z.string(), when: z.string() })),
+  // 아래 둘은 AI가 아니라 lib/judge.ts의 기준으로 정한다.
+  verdict: z.enum(["지원해 볼 만해요", "보완이 먼저예요", "지금은 어려워요"]).optional(),
+  limits: z.array(z.string()).optional(),
 });
 export type Analysis = z.infer<typeof AnalysisSchema>;
 
@@ -75,7 +78,8 @@ export type Interview = z.infer<typeof InterviewSchema>;
 
 export const PickSchema = z.object({
   summary: z.string(),
-  picks: z.array(z.object({ jobId: z.string(), fit: z.enum(["잘 맞아요", "도전해 볼 만해요"]), reason: z.string(), check: z.string() })),
+  picks: z.array(z.object({ jobId: z.string(), fit: z.enum(["잘 맞아요", "도전해 볼 만해요"]), reason: z.string(), gap: z.string().optional(), check: z.string() })),
+  first: z.array(z.object({ title: z.string(), detail: z.string() })).optional(),
 });
 export type Pick = z.infer<typeof PickSchema>;
 

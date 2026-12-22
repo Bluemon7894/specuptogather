@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { postAI, saveDocument } from "@/lib/client";
@@ -10,9 +10,11 @@ import { ask } from "./ask";
 import { AssistBar } from "./assist";
 import { useAuth } from "./auth";
 import { Reading } from "./reading";
+import { glide } from "./smooth";
+import { still } from "./typed";
 import { PageHead, Type, pull } from "./type";
 
-// 함께 쓰기를 고르면 빈 항목 네 개로 시작한다.
+// 직접 쓰는 것이 기본이라 빈 항목 네 개로 시작한다.
 const EMPTY = ["지원동기", "직무 역량", "실습·프로젝트 경험", "입사 후 계획"].map((h) => `## ${h}\n`).join("\n\n");
 const UNSAVED = "저장하는 중이에요.";
 const hasBody = (letter: string) => letter.split("\n").some((l) => l.trim() && !l.startsWith("## "));
@@ -26,12 +28,13 @@ export function LetterEditor({ jobId }: { jobId: string }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const skip = useRef(false);
 
   useEffect(() => {
     if (!user) return;
     getDoc(doc(db, "users", user.uid, "documents", jobId)).then((s) => {
       const d = (s.data() as SavedDoc | undefined) ?? null;
-      setSaved(d); setLetter(d?.letter ?? "");
+      setSaved(d); setLetter(d?.letter || EMPTY);
     }).catch(() => { setSaved(null); setError(LOAD_ERROR); });
   }, [user, jobId]);
 
@@ -52,24 +55,38 @@ export function LetterEditor({ jobId }: { jobId: string }) {
   async function generate() {
     if (!saved || (hasBody(letter) && !(await ask("지금 자소서를 새 초안으로 바꿀까요?", "새로 쓰기", "직접 고친 내용은 사라져요.")))) return;
     const before = letter;
-    setBusy(true); setError(""); setStatus("");
+    setBusy(true); setError(""); setStatus(""); setLetter(""); skip.current = false;
     try {
       const gaps = saved.analysis?.requirements.filter((r) => r.status !== "충족").map((r) => `${r.name}: ${r.reason}`.slice(0, 300)) ?? [];
       const res = await postAI("letter", { jobId, profile, gaps });
-      setLetter("");
       const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-      let text = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += value;
-        setLetter(text);
-      }
+      // 글은 덩어리로 도착하지만 화면에는 고른 속도로 써 내려간다. 화면이 가려져 있으면 기다리지 않고 다 보여 준다.
+      let text = "", shown = 0, ended = false, caughtUp = () => {};
+      const pen = setInterval(() => {
+        shown = skip.current || still() ? text.length : Math.min(text.length, shown + (text.length - shown > 1800 ? 8 : 5));
+        setLetter(text.slice(0, shown));
+        if (ended && shown >= text.length) caughtUp();
+      }, 33);
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          text += value;
+        }
+        ended = true;
+        await new Promise<void>((r) => { caughtUp = r; });
+      } finally { clearInterval(pen); }
+      setLetter(text);
       await save(text);
     } catch (e) {
       setLetter(before);
       setError(e instanceof Error && !/network|fetch|stream/i.test(e.message) ? e.message : "자소서를 끝까지 쓰지 못했어요. 다시 시도해 주세요.");
     } finally { setBusy(false); }
+  }
+  async function clear() {
+    if (!(await ask("지금 글을 비우고 처음부터 쓸까요?", "비우고 쓰기", "네 항목의 글이 모두 사라져요."))) return;
+    setLetter(EMPTY); await save(EMPTY);
+    document.querySelector<HTMLTextAreaElement>("textarea.write")?.focus();
   }
   async function save(text: string) {
     try {
@@ -109,20 +126,21 @@ export function LetterEditor({ jobId }: { jobId: string }) {
         <>
           {busy && !letter ? (
             <div className="mt-12"><Reading>경험을 읽고 첫 문장을 고르고 있어요.</Reading></div>
-          ) : !letter ? (
-            <div className="rise mt-12 grid border-b-[1.5px] border-ink sm:grid-cols-2 sm:border-b-0">
-              {([["함께 쓰기", "네 항목을 직접 쓰면서 막힐 때마다 AI에게 질문받고, 다듬고, 점검받아요.", "AI와 함께 쓰기", () => setLetter(EMPTY)], ["초안부터 받기", "저장된 스펙으로 네 항목의 초안을 한 번에 받고, 항목마다 고쳐 나가요.", "AI로 초안 쓰기", generate]] as const).map(([t, d, b, go], i) => (
-                <div key={t} className={`flex flex-col items-start border-t-[1.5px] border-ink py-8 ${i ? "sm:pl-10" : "sm:pr-10"}`}><h2 className="display text-3xl lg:text-4xl">{t}</h2><p className="mb-6 mt-3 flex-1 text-[17px] text-soft">{d}</p><button className={`btn ${i ? "btn-line" : ""}`} onClick={go}>{b}</button></div>
-              ))}
-            </div>
           ) : (
             <>
+              <div className="no-print rise mt-12 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+                <p className="max-w-xl text-lg leading-relaxed lg:text-xl">{busy ? "AI가 네 항목의 초안을 쓰고 있어요. 다 쓰면 바로 고칠 수 있어요." : <>직접 쓰는 곳이에요. 막히면 항목 아래에서 AI에게 물어보거나, 원하는 만큼만 맡기세요.</>}</p>
+                {busy && <button className="btn btn-sm btn-line" onClick={() => { skip.current = true; }}>바로 다 보기</button>}
+                {!busy && <div className="flex flex-wrap gap-2">
+                  {hasBody(letter) && <button className="btn btn-sm btn-line" onClick={clear}>비우고 직접 쓰기</button>}
+                  <button className="btn btn-sm btn-line" onClick={generate}>{hasBody(letter) ? "전부 다시 맡기기" : "네 항목 모두 맡기기"}</button>
+                </div>}
+              </div>
               <Sections text={letter} locked={busy} onChange={(t) => { setLetter(t); setStatus(UNSAVED); }} help={(section, text, onApply) => <AssistBar jobId={jobId} profile={profile} section={section} text={text} onApply={onApply} />} />
               <p className="no-print mt-5 text-soft" aria-live="polite">{busy ? "초안을 쓰고 있어요." : `공백 포함 ${plain.length.toLocaleString()}자`}{!busy && blanks > 0 && <span className="font-semibold text-part"> · 직접 채울 빈칸 {blanks}곳</span>}{status && ` · ${status}`}</p>
               {!busy && <div className="no-print mt-4 flex flex-wrap gap-2">
                 <button className="btn" onClick={() => save(letter)}>지금 저장</button>
                 <button className="btn btn-line" onClick={() => navigator.clipboard.writeText(plain).then(() => setStatus("복사했어요."), () => setError("복사하지 못했어요. 직접 선택해 복사해 주세요."))}>전체 복사</button>
-                <button className="btn btn-line" onClick={generate}>초안 다시 쓰기</button>
               </div>}
               <p className="no-print mt-4 text-sm text-soft">고친 내용은 저절로 저장돼요. AI가 쓴 글에는 틀린 내용이 있을 수 있어요. 제출 전에 사실과 다른 부분을 꼭 고쳐 주세요.</p>
             </>
@@ -187,17 +205,36 @@ function InterviewTab({ saved, profile, letter, onSaved }: { saved: SavedDoc; pr
   );
 }
 const SAVE_ERROR = "계정에 저장하지 못했어요. 내용을 복사해 둔 뒤 다시 저장해 주세요.";
+const HINT: Record<string, string> = {
+  "지원동기": "이 회사와 이 일을 고른 까닭을 직접 써 보세요. 한 줄만 써도 괜찮아요.",
+  "직무 역량": "이 일에 바로 쓸 수 있는 자격증이나 기술을 써 보세요.",
+  "실습·프로젝트 경험": "어떤 문제가 있었고, 무엇을 했고, 어떻게 됐는지 순서대로 써 보세요.",
+  "입사 후 계획": "들어가서 무엇부터 배우고 해 보고 싶은지 써 보세요.",
+};
 // "## 제목" 줄로 나뉜 글을 항목별로 나눠 고친다. 저장할 때는 다시 한 덩어리로 합친다.
 function Sections({ text, locked, onChange, help }: { text: string; locked: boolean; onChange: (t: string) => void; help: (section: string, text: string, onApply: (t: string) => void) => React.ReactNode }) {
   const parts = text.split(/^(?=## )/m).map((part, i, all) => { const m = part.match(/^## (.*)(?:\n|$)/); return { head: m?.[1]?.trim() ?? "", body: (m ? part.slice(m[0].length) : part).replace(i < all.length - 1 ? /\n\n$/ : /$^/, "") }; }).filter((x) => x.head || x.body.trim());
+  // 항목이 새로 시작되면 따라 내려간다. 직접 스크롤하면 더 따라가지 않는다.
+  const follow = useRef(true), box = useRef<HTMLDivElement>(null), count = parts.length;
+  useEffect(() => {
+    if (!locked) return;
+    follow.current = true;
+    const stop = () => { follow.current = false; };
+    addEventListener("wheel", stop, { passive: true }); addEventListener("touchmove", stop, { passive: true });
+    return () => { removeEventListener("wheel", stop); removeEventListener("touchmove", stop); };
+  }, [locked]);
+  useEffect(() => {
+    const at = box.current?.children[count - 1];
+    if (locked && follow.current && at && !still()) glide(scrollY + at.getBoundingClientRect().top - 130);
+  }, [locked, count]);
   const join = (at: number, body: string) => onChange(parts.map((x, i) => `${x.head ? `## ${x.head}\n` : ""}${i === at ? body : x.body}`).join("\n\n"));
   return (
-    <div className="no-print mt-12">
+    <div ref={box} className="no-print mt-8">
       {parts.map((x, i) => (
         <section key={i} className="grid gap-x-16 gap-y-3 border-t-[1.5px] border-ink py-8 lg:grid-cols-[15rem_1fr] lg:py-10">
           <div><h2 id={`part-${i}`} className="serif text-2xl lg:text-3xl">{x.head || "자소서"}</h2><p className="mt-1 text-soft">공백 포함 {x.body.length}자</p></div>
           <div className="min-w-0">
-            <textarea aria-labelledby={`part-${i}`} className="write" placeholder="여기에 바로 쓰거나, 아래에서 AI의 도움을 받아 보세요." readOnly={locked} value={x.body} onChange={(e) => join(i, e.target.value)} />
+            {locked ? <p aria-hidden className="write whitespace-pre-line">{x.body}{i === count - 1 && <i className="pen" />}</p> : <textarea aria-labelledby={`part-${i}`} className="write" placeholder={HINT[x.head] ?? "여기에 직접 써 보세요."} value={x.body} onChange={(e) => join(i, e.target.value)} />}
             {!locked && help(x.head || "자소서", x.body, (t) => join(i, t))}
           </div>
         </section>
