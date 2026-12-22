@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { LoginLink, useAuth } from "./auth";
 import { slide } from "./page-flow";
 
@@ -11,7 +11,7 @@ export function Header() {
   const path = usePathname();
   const { user, loading, logout, error } = useAuth();
   // 단색으로 꽉 찬 장면 위에서는 메뉴를 그 장면에 맞춘다. 장면이 밀려 올라가는 동안에는 글자가 겹치지 않게 바탕을 채운다.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement.style;
     const match = () => {
       const under = [...document.querySelectorAll<HTMLElement>("[data-ink]")].filter((el) => { const b = el.getBoundingClientRect(); return b.top <= 36 && b.bottom > 36; }).at(-1);
@@ -24,7 +24,7 @@ export function Header() {
   return (
     <header className="site-header no-print fixed inset-x-0 top-0 z-50">
       <div className="wrap flex h-16 items-center justify-between lg:h-20">
-        <Link href="/" className="flex min-h-11 items-center font-letter text-[17px] font-bold min-[400px]:text-lg tracking-[-0.06em] lg:text-2xl">스펙업투게더</Link>
+        <Link href="/" className="logo flex min-h-11 items-center font-letter text-[17px] font-bold min-[400px]:text-lg tracking-[-0.06em] lg:text-2xl">스펙업투게더</Link>
         <nav aria-label="주요 메뉴" className="flex gap-2.5 text-[14px] min-[400px]:gap-3.5 min-[400px]:text-[15px] sm:gap-8 lg:text-[17px]">
           {NAV.map(([href, name]) => <Link key={href} href={href} transitionTypes={slide(path, href)} aria-current={path.startsWith(href) ? "page" : undefined} className={item(path.startsWith(href))}>{name}</Link>)}
           {loading ? <span className={`${item(false)} opacity-0`} aria-hidden>로그인</span> : user
@@ -32,7 +32,7 @@ export function Header() {
             : <LoginLink className={item(path === "/login")}>로그인</LoginLink>}
         </nav>
       </div>
-      {error && <p role="alert" className="wrap pb-3 text-sm text-lack">{error}</p>}
+      {error && <p role="alert" className="wrap bg-(--page) pb-3 text-sm text-lack">{error}</p>}
     </header>
   );
 }

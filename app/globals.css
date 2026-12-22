@@ -54,7 +54,16 @@
   .paper { background: #fff; }
 }
 
-.site-header { transition: color .7s var(--ease-glide); background: var(--bar, var(--page)); color: var(--bar-ink, var(--color-ink)); view-transition-name: header; }
+/* 위쪽 바의 바탕은 페이지가 가지고 있다. 그래서 페이지가 옆으로 넘어갈 때 바도 한 몸으로 움직이고, 메뉴 글자만 제자리에 남는다. */
+main::before { content: ""; display: block; position: sticky; top: 0; z-index: 45; height: 4rem; margin-bottom: -4rem; background: var(--bar, var(--page)); pointer-events: none; }
+@media (min-width: 64rem) { main::before { height: 5rem; margin-bottom: -5rem; } }
+@media print { main::before { display: none; } }
+.site-header { transition: color .7s var(--ease-glide); color: var(--bar-ink, var(--color-ink)); view-transition-name: header; }
+/* 페이지가 넘어가는 동안에는 새 화면이 메뉴 밑에 올 때쯤 글자색을 바꾼다. */
+html:active-view-transition .site-header { transition: color .3s ease .42s; }
+/* 왼쪽 로고에는 새 화면이 가장 늦게 닿는다. */
+.site-header .logo { color: var(--bar-ink, var(--color-ink)); transition: color .7s var(--ease-glide); }
+html:active-view-transition .site-header .logo { transition: color .2s ease .64s; }
 ::view-transition-group(header) { z-index: 10; }
 ::view-transition-old(header) { display: none; }
 ::view-transition-new(header) { animation: none; }
