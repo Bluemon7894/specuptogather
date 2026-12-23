@@ -33,7 +33,7 @@ export function Hero() {
 
   return (
     <section ref={ref} data-ink={gone ? "#161a24" : now.text} data-bar="transparent" className="relative flex h-svh min-h-[36rem] flex-col overflow-hidden pb-9 pt-20 transition-colors duration-700 ease-glide lg:pb-12" style={{ background: now.bg, color: now.text }}>
-      <div aria-hidden className="board select-none">
+      <div aria-hidden className="stage"><div className="board select-none">
         {[0, 1, 2].map((i) => (
           <span key={i} className="tile" onPointerEnter={(e) => { if (on && e.pointerType === "mouse") setSpins((all) => all.map((n, k) => (k === i ? n + (e.movementX < 0 ? -1 : 1) : n))); }}>
             <span className="slab" style={{ "--turn": turn, "--spin": spins[i], "--i": i } as React.CSSProperties}>
@@ -42,7 +42,7 @@ export function Hero() {
             </span>
           </span>
         ))}
-      </div>
+      </div></div>
       <div className="wrap flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-[1.6rem] font-bold leading-[1.32] tracking-[-0.035em] lg:text-[2.6rem] lg:leading-[1.28]"><span className="sr-only">스펙업투게더, </span>직업계고 학생의 취업 준비,<br />처음부터 끝까지 함께해요</h1>
